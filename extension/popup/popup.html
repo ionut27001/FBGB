@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FBGB — AI Feed Guard</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <header class="popup-header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="FBGB" class="brand-icon" />
+        <div>
+          <h1>FBGB Guard</h1>
+          <p class="subtitle">AI local · RTX 3050 Ti</p>
+        </div>
+      </div>
+      <label class="switch" title="Activează / Dezactivează extensia">
+        <input type="checkbox" id="masterToggle" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="status-bar" id="statusBar">
+      <div class="status-left">
+        <span class="dot dot-idle" id="statusDot"></span>
+        <span class="status-text" id="statusText">Verific conexiunea...</span>
+      </div>
+      <button type="button" class="icon-btn" id="refreshConnBtn" title="Reverifică conexiunea AI">↻</button>
+    </section>
+
+    <section class="status-bar tab-bar" id="tabStatusBar">
+      <div class="status-left">
+        <span class="status-text" id="tabStatusText">Verific tab-ul Facebook...</span>
+      </div>
+      <button type="button" class="mini-action-btn" id="rescanBtn" title="Scanează postările din tab-ul activ">Scanează</button>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Categorii filtrate</div>
+      <div class="category-list" id="categoryList"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Mod de ascundere în feed</div>
+      <div class="segmented" id="displayModeGroup">
+        <button type="button" class="seg-btn" data-mode="banner">Banner</button>
+        <button type="button" class="seg-btn" data-mode="collapse">Pliat</button>
+        <button type="button" class="seg-btn" data-mode="blur">Blur</button>
+        <button type="button" class="seg-btn" data-mode="hide">Ascunde</button>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-box">
+        <span class="stat-value" id="todayCount">0</span>
+        <span class="stat-label">Filtrate azi</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-value" id="totalCount">0</span>
+        <span class="stat-label">Total filtrate</span>
+      </div>
+    </section>
+
+    <footer class="popup-footer">
+      <button type="button" class="primary-btn" id="openDashboardBtn">
+        Vezi postări filtrate &amp; Setări
+      </button>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

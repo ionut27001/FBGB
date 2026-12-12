@@ -1,0 +1,65 @@
+{
+  "manifest_version": 3,
+  "name": "FBGB — AI Feed Guard",
+  "short_name": "FBGB",
+  "version": "1.0.0",
+  "description": "Filtrează automat postările de pe Facebook (instigare la ură, sentimente negative, politică, conținut AI și vânzări) folosind un model AI local.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://*.facebook.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://api.deepseek.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "local_cors_rules",
+        "enabled": true,
+        "path": "rules/local-cors.json"
+      }
+    ]
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "FBGB — AI Feed Guard",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.facebook.com/*"
+      ],
+      "exclude_matches": [
+        "https://*.facebook.com/messages*"
+      ],
+      "js": [
+        "content/adapters/facebook.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/content.css"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "options_page": "dashboard/dashboard.html"
+}

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FBGB — Postări Filtrate &amp; Setări AI</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="../icons/icon48.png" alt="FBGB" />
+        <div>
+          <h1>FBGB Guard</h1>
+          <p>RTX 3050 Ti · AI Local</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="navTabs">
+        <button type="button" class="nav-btn active" data-tab="filtered">
+          <span>Postări filtrate</span>
+          <span class="nav-badge" id="navFilteredCount">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings">
+          <span>Setări &amp; Model AI</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="playground">
+          <span>Test Live AI</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="conn-pill" id="sidebarConnPill">
+          <span class="dot dot-idle" id="sidebarDot"></span>
+          <span id="sidebarConnText">Verific AI...</span>
+        </div>
+        <div class="model-chip" id="sidebarModelChip">Model: qwen2.5:3b</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- TAB 1: FILTERED POSTS -->
+      <section class="tab-panel active" id="tab-filtered">
+        <header class="page-header">
+          <div>
+            <h2>Postări Filtrate</h2>
+            <p class="page-sub">Istoricul postărilor ascunse sau colapsate din feed-ul tău Facebook.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary" id="exportJsonBtn">Export JSON</button>
+            <button type="button" class="btn btn-danger" id="clearHistoryBtn">Șterge istoricul</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="toolbar">
+          <input
+            type="search"
+            id="searchInput"
+            class="input"
+            placeholder="Caută după autor, text sau motiv..."
+          />
+          <select id="categoryFilter" class="select">
+            <option value="all">Toate categoriile</option>
+          </select>
+          <select id="sortOrder" class="select">
+            <option value="newest">Cele mai noi</option>
+            <option value="score">Scor maxim</option>
+          </select>
+        </div>
+
+        <div class="filtered-list" id="filteredList"></div>
+      </section>
+
+      <!-- TAB 2: SETTINGS & MODEL -->
+      <section class="tab-panel" id="tab-settings">
+        <header class="page-header">
+          <div>
+            <h2>Setări &amp; Model AI Local</h2>
+            <p class="page-sub">Configurare optimizată pentru GPU cu 4 GB VRAM (RTX 3050 Ti).</p>
+          </div>
+          <div class="header-actions">
+            <span class="save-toast" id="saveToast">Salvat!</span>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <section class="panel-card" style="grid-column: 1 / -1;">
+            <h3>Profiluri rapide (1-click)</h3>
+            <p class="help-text">
+              Configurează instant toate categoriile, pragul și modul de afișare pentru un feed calm, pozitiv și educativ.
+            </p>
+            <div class="form-row-inline">
+              <button type="button" class="btn btn-primary" id="applySeniorProfileBtn">
+                Aplică Mod Liniștit (Pentru Părinți)
+              </button>
+              <button type="button" class="btn btn-secondary" id="applyDebugProfileBtn">
+                Mod Testare (cu scoruri &amp; blur)
+              </button>
+            </div>
+            <p class="help-text">
+              <strong>Mod Liniștit:</strong> ascunde complet zgomotul fără butoane tehnice, blochează reclame, propagandă, AI slop, leacuri false și clickbait, dar păstrează medicii reali, grădinăritul, rețetele, natura și postările de la familie.
+            </p>
+          </section>
+
+          <section class="panel-card">
+            <h3>Conexiune Backend AI</h3>
+            <div class="form-row">
+              <label for="providerSelect">Provider</label>
+              <select id="providerSelect" class="select">
+                <option value="ollama">Ollama (Local — recomandat)</option>
+                <option value="deepseek">DeepSeek API (Cloud — rapid &amp; paralel ×4)</option>
+                <option value="openai">OpenAI-compatible (LM Studio / llama.cpp)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="endpointInput">URL Server</label>
+              <input type="text" id="endpointInput" class="input" placeholder="http://localhost:11434" />
+            </div>
+            <div class="form-row" id="apiKeyRow">
+              <label for="apiKeyInput">API Key (opțional)</label>
+              <input type="password" id="apiKeyInput" class="input" placeholder="Lasă gol pentru local" />
+            </div>
+            <div class="form-row-inline">
+              <button type="button" class="btn btn-primary" id="testConnBtn">
+                Testează conexiunea &amp; Încarcă modele
+              </button>
+              <span class="conn-msg" id="connResultMsg"></span>
+            </div>
+
+            <div class="form-row" style="margin-top: 14px;">
+              <label for="modelSelect">Model activ</label>
+              <div class="model-select-wrap">
+                <select id="modelSelect" class="select"></select>
+                <input type="text" id="customModelInput" class="input" placeholder="sau scrie numele exact (ex. qwen2.5:3b)" />
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Analiză imagini (Multimodal / Vision)</strong>
+                <p class="help-text">Trimite și poza principală (redimensionată la 512px). Necesită un model cu Vision (ex. <code>gemma3:4b</code> sau <code>qwen2.5vl:3b</code>).</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="visionToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="panel-card">
+            <h3>Modele recomandate pentru RTX 3050 Ti (4 GB VRAM)</h3>
+            <p class="help-text" style="margin-bottom: 10px;">
+              Modelele de 3B–4B cuantizate Q4 încap confortabil în 4 GB VRAM și clasifică o postare în ~0.3–1.2s.
+            </p>
+            <div class="presets-list" id="presetsList"></div>
+          </section>
+
+          <section class="panel-card">
+            <h3>Categorii &amp; Prag de filtrare</h3>
+            <div id="settingsCategories" class="settings-cats"></div>
+
+            <div class="form-row" style="margin-top: 14px;">
+              <div class="range-header">
+                <label for="thresholdSlider">Prag de sensibilitate (încredere minimă)</label>
+                <strong id="thresholdValue">65%</strong>
+              </div>
+              <input type="range" id="thresholdSlider" min="0.50" max="0.95" step="0.05" />
+              <p class="help-text">Valori mai mici (50–60%) filtrează mai agresiv; valori mai mari (75–90%) filtrează doar cazurile clare.</p>
+            </div>
+
+            <div class="form-row">
+              <label for="displayModeSelect">Mod de afișare în feed</label>
+              <select id="displayModeSelect" class="select">
+                <option value="banner">Banner avertisment (arată postarea + ce e în neregulă)</option>
+                <option value="collapse">Pliat compact (ascunde postarea, click pe „Arată postarea”)</option>
+                <option value="hide">Ascunde complet</option>
+                <option value="blur">Blur cu overlay</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Blocare instant „Sponsorizat / Reclamă”</strong>
+                <p class="help-text">Când „Vânzări &amp; Reclame” e activ, blochează reclamele marcate de Facebook fără a mai consuma GPU.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="fastSponsoredToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Permite anunțuri SH de la persoane în grupuri</strong>
+                <p class="help-text">Blochează reclamele Sponsorizat, magazinele și firmele/clinicile, dar permite vânzările ocazionale între persoane (ex. mobilă/obiecte vechi în grupuri).</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="allowPersonalSalesToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Blocare instant etichetă „Conținut AI” / „AI info”</strong>
+                <p class="help-text">Când „Conținut generat cu AI” e activ, blochează instant (0 ms) postările marcate de Facebook cu „Conținut AI” / „Made with AI”.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="fastLabeledAIToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Blocare rapidă sugestii &amp; recomandări</strong>
+                <p class="help-text">Blochează instant widget-uri ca „Sugestii de grupuri”, „Pagini recomandate”, „Recomandat pentru tine”.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="fastRecommendedToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Blochează pagini/grupuri neurmărite („Urmărește” / „Înscrie-te”)</strong>
+                <p class="help-text">Când „Pagini &amp; Grupuri recomandate” e activ, ascunde postările sugerate cu buton Urmărește.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="blockUnfollowedToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Filtru rapid Politicieni &amp; Partide RO (fără diacritice)</strong>
+                <p class="help-text">Blochează instant nume/grupuri politice RO (ex. Șoșoacă / sosoaca, Călin Georgescu, partide, miniștri).</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="fastRoPoliticsToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Acoperă postările până la verdict (fără reordonare)</strong>
+                <p class="help-text">Cât timp o postare este în analiză, conținutul ei este acoperit, dar spațiul rămâne rezervat: feed-ul nu mai sare, nu se reordonează și nu clipește când sosesc verdictele. Dezactivat = postările apar imediat, iar cele respinse se pliază abia după verdict.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="blurWhileScanningToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Ascunde postările duplicate (cross-post / repostări identice)</strong>
+                <p class="help-text">Dacă aceeași postare sau poză apare de mai multe ori în feed (ex. postată în mai multe grupuri), afișează doar prima și ascunde dublurile fără AI.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="dedupePostsToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Indicator discret „Analizează...”</strong>
+                <p class="help-text">Afișează o pastilă mică pe postare cât timp AI-ul procesează.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="scanningBadgeToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Buton &amp; tooltip cu verdict AI pe postări</strong>
+                <p class="help-text">Desenează pastila „✓ FBGB · Curat” în colțul postărilor permise (hover/click pentru scoruri și blocare rapidă).</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="verdictBadgeToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="panel-card">
+            <h3>Reguli personalizate, Cuvinte &amp; Whitelist</h3>
+
+            <div class="form-row">
+              <label for="customInstructionsInput">Instrucțiuni suplimentare pentru AI (opțional)</label>
+              <textarea
+                id="customInstructionsInput"
+                class="textarea"
+                rows="3"
+                placeholder="Ex: Nu filtra discuțiile despre programare sau tehnologie; filtrează agresiv pariurile sportive și crypto."
+              ></textarea>
+            </div>
+
+            <div class="form-row">
+              <label>Cuvinte-cheie blocate instant (fără AI, ignoră diacriticele)</label>
+              <div class="tag-input-row">
+                <input type="text" id="keywordInput" class="input" placeholder="Adaugă cuvânt sau frază..." />
+                <button type="button" class="btn btn-secondary" id="addKeywordBtn">Adaugă</button>
+              </div>
+              <div class="tags-wrap" id="keywordsTags"></div>
+            </div>
+
+            <div class="form-row">
+              <label>Autori / Pagini / Grupuri blocate instant</label>
+              <div class="tag-input-row">
+                <input type="text" id="blockedAuthorInput" class="input" placeholder="Ex: Diana Șoșoacă, sau https://www.facebook.com/profile.php?id=..." />
+                <button type="button" class="btn btn-secondary" id="addBlockedAuthorBtn">Blochează</button>
+              </div>
+              <div class="tags-wrap" id="blockedAuthorsTags"></div>
+            </div>
+
+            <div class="form-row">
+              <label>Autori / Pagini permise (Whitelist)</label>
+              <div class="tags-wrap" id="whitelistTags"></div>
+            </div>
+
+            <div class="form-row-inline" style="margin-top: 12px;">
+              <button type="button" class="btn btn-secondary" id="clearCacheBtn">Golește cache-ul de analize</button>
+              <button type="button" class="btn btn-primary" id="saveSettingsBtn">Salvează setările</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- TAB 3: LIVE PLAYGROUND -->
+      <section class="tab-panel" id="tab-playground">
+        <header class="page-header">
+          <div>
+            <h2>Test Live AI (Playground)</h2>
+            <p class="page-sub">Testează cum clasifică modelul tău local orice text fără a afecta istoricul.</p>
+          </div>
+        </header>
+
+        <div class="playground-grid">
+          <section class="panel-card">
+            <div class="sample-buttons">
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="sosoaca">Exemplu Șoșoacă</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="georgescu">Exemplu Georgescu</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="urgia">Exemplu Panică / Urgia</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="affidea">Exemplu Clinică / Reclamă</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="ai_slop">Exemplu AI Slop</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="ai_slop_spiridon">Exemplu AI Slop RO (Sf. Spiridon)</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="personal_sh">Exemplu SH Personal (permis)</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="reasoned_politics">Analiză argumentată</button>
+              <button type="button" class="btn btn-secondary sample-btn" data-sample="clean">Exemplu Neutru</button>
+            </div>
+
+            <div class="form-row" style="margin-top: 12px;">
+              <label for="testAuthorInput">Autor (opțional)</label>
+              <input type="text" id="testAuthorInput" class="input" placeholder="Ex: Pagina de Știri" />
+            </div>
+
+            <div class="form-row">
+              <label for="testTextInput">Text postare</label>
+              <textarea id="testTextInput" class="textarea" rows="6" placeholder="Lipește aici textul unei postări..."></textarea>
+            </div>
+
+            <label class="checkbox-inline">
+              <input type="checkbox" id="testSponsoredCheck" />
+              <span>Simulează etichetă „Sponsorizat”</span>
+            </label>
+
+            <div style="margin-top: 14px;">
+              <button type="button" class="btn btn-primary" id="runTestBtn">Clasifică acum</button>
+            </div>
+          </section>
+
+          <section class="panel-card" id="testResultCard">
+            <h3>Rezultat clasificare</h3>
+            <div id="testResultBody" class="empty-state">
+              Introdu un text și apasă „Clasifică acum”.
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

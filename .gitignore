@@ -1,0 +1,21 @@
+# Dependențe
+node_modules/
+
+# Date locale / jurnale (pot conține postări și autori reali de pe Facebook)
+logs/
+*.jsonl
+*.log
+
+# Fișiere generate de Chrome la încărcarea extensiei unpacked
+extension/_metadata/
+
+# Secrete / configurări locale
+.env
+.env.*
+*.pem
+*.key
+
+# Sistem
+.DS_Store
+Thumbs.db
+desktop.ini

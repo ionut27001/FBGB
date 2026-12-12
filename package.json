@@ -1,0 +1,11 @@
+{
+  "name": "fbgb-ai-feed-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extensie Chrome / Helium Manifest V3 pentru filtrarea postarilor Facebook cu AI local (Ollama / OpenAI-compatible) optimizat pentru RTX 3050 Ti 4GB VRAM.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "icons": "node scripts/generate-icons.mjs"
+  }
+}

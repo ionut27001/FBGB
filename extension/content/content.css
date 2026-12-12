@@ -1,0 +1,484 @@
+/* FBGB — AI Feed Guard content styles (all prefixed with .fbgb-) */
+
+.fbgb-post-host {
+  position: relative !important;
+}
+
+.fbgb-mode-hide {
+  display: none !important;
+}
+
+.fbgb-mode-collapse > :not(.fbgb-ui) {
+  display: none !important;
+}
+
+.fbgb-mode-blur {
+  min-height: 200px !important;
+  overflow: hidden !important;
+}
+
+.fbgb-mode-blur > :not(.fbgb-ui),
+.fbgb-mode-blur img,
+.fbgb-mode-blur video,
+.fbgb-mode-scanning > :not(.fbgb-ui),
+.fbgb-mode-scanning img,
+.fbgb-mode-scanning video {
+  filter: blur(14px) brightness(0.6) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  transition: filter 0.2s ease !important;
+}
+
+.fbgb-ui {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+  line-height: 1.4;
+}
+
+.fbgb-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 4px 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(24, 28, 42, 0.96), rgba(30, 36, 56, 0.96));
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #e2e8f0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+}
+
+.fbgb-banner-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.fbgb-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fbgb-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #a5b4fc;
+  text-transform: uppercase;
+}
+
+.fbgb-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #6366f1;
+}
+
+.fbgb-author-name {
+  font-weight: 600;
+  color: #f8fafc;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fbgb-reason {
+  color: #cbd5e1;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fbgb-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fbgb-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.fbgb-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(165, 180, 252, 0.55);
+}
+
+.fbgb-btn-primary {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: rgba(129, 140, 248, 0.5);
+  color: #e0e7ff;
+}
+
+.fbgb-btn-primary:hover {
+  background: rgba(99, 102, 241, 0.4);
+}
+
+.fbgb-btn-danger {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+.fbgb-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.fbgb-btn-fb-hide {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #fde68a;
+}
+
+.fbgb-btn-fb-hide:hover {
+  background: rgba(245, 158, 11, 0.34);
+}
+
+.fbgb-blur-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(10, 15, 30, 0.58);
+  backdrop-filter: blur(22px) saturate(0.75);
+  -webkit-backdrop-filter: blur(22px) saturate(0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.fbgb-blur-card {
+  max-width: 420px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  color: #f1f5f9;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  align-items: center;
+}
+
+.fbgb-revealed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.fbgb-mode-banner {
+  outline: 2px solid rgba(245, 158, 11, 0.55);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.fbgb-warning-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(135deg, rgba(45, 22, 18, 0.96), rgba(30, 27, 46, 0.96));
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  border-left: 4px solid #f59e0b;
+  color: #fef3c7;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.fbgb-warning-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #fbbf24;
+  text-transform: uppercase;
+}
+
+.fbgb-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+}
+
+.fbgb-source-chip.is-rule {
+  background: rgba(6, 182, 212, 0.16);
+  border-color: rgba(6, 182, 212, 0.42);
+  color: #a5f3fc;
+}
+
+.fbgb-source-chip.is-ai {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #ddd6fe;
+}
+
+.fbgb-scanning-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(10, 15, 30, 0.52);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.fbgb-scanning-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  color: #67e8f9;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.fbgb-scanning-pill {
+  position: absolute;
+  top: 10px;
+  right: 88px;
+  z-index: 24;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(6, 182, 212, 0.55);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Interactive verdict pill + hover/click tooltip on analyzed posts */
+.fbgb-verdict-anchor {
+  position: absolute;
+  top: 10px;
+  right: 88px;
+  z-index: 25;
+}
+
+.fbgb-verdict-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.fbgb-verdict-pill:hover {
+  transform: translateY(-1px);
+}
+
+.fbgb-verdict-pill.is-clean {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  color: #86efac;
+}
+
+.fbgb-verdict-pill.is-error {
+  background: rgba(30, 20, 20, 0.92);
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+}
+
+.fbgb-verdict-popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 292px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(12, 17, 32, 0.97);
+  border: 1px solid rgba(129, 140, 248, 0.42);
+  color: #f1f5f9;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  z-index: 30;
+}
+
+.fbgb-verdict-anchor:hover .fbgb-verdict-popover,
+.fbgb-verdict-anchor.open .fbgb-verdict-popover {
+  display: flex;
+}
+
+.fbgb-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fbgb-popover-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.fbgb-popover-reason {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.fbgb-scores-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.fbgb-score-row {
+  display: grid;
+  grid-template-columns: 82px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.fbgb-score-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.fbgb-score-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.fbgb-score-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #94a3b8;
+}
+
+/* Scan shield: hide post content while the AI decides, WITHOUT reordering the
+   feed, flexing it or collapsing its height. Layout stays byte-for-byte the same,
+   so the feed cannot jump, flicker or re-shuffle as verdicts arrive. */
+.fbgb-shield {
+  position: relative !important;
+}
+
+.fbgb-shield > :not(.fbgb-ui) {
+  visibility: hidden !important;
+}
+
+.fbgb-shield > .fbgb-ui:not(.fbgb-scan-badge) {
+  visibility: hidden !important;
+}
+
+.fbgb-scan-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(6, 182, 212, 0.55);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.fbgb-floating-status {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 99999;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  color: #67e8f9;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
