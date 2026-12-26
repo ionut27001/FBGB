@@ -93,6 +93,9 @@
               Configurează instant toate categoriile, pragul și modul de afișare pentru un feed calm, pozitiv și educativ.
             </p>
             <div class="form-row-inline">
+              <button type="button" class="btn btn-primary" id="applyPoliticsProfileBtn">
+                Doar Politică + Negativ + Instigare
+              </button>
               <button type="button" class="btn btn-primary" id="applySeniorProfileBtn">
                 Aplică Mod Liniștit (Pentru Părinți)
               </button>
@@ -100,6 +103,9 @@
                 Mod Testare (cu scoruri &amp; blur)
               </button>
             </div>
+            <p class="help-text">
+              <strong>Doar Politică + Negativ + Instigare:</strong> singurele categorii active sunt Politică &amp; Propagandă, Sentimente negative și Instigare la ură. Reclamele, AI slop, recomandările, escrocheriile, clickbait-ul și duplicatele NU mai sunt filtrate.
+            </p>
             <p class="help-text">
               <strong>Mod Liniștit:</strong> ascunde complet zgomotul fără butoane tehnice, blochează reclame, propagandă, AI slop, leacuri false și clickbait, dar păstrează medicii reali, grădinăritul, rețetele, natura și postările de la familie.
             </p>
@@ -250,10 +256,21 @@
             <div class="toggle-row">
               <div>
                 <strong>Acoperă postările până la verdict (fără reordonare)</strong>
-                <p class="help-text">Cât timp o postare este în analiză, conținutul ei este acoperit, dar spațiul rămâne rezervat: feed-ul nu mai sare, nu se reordonează și nu clipește când sosesc verdictele. Dezactivat = postările apar imediat, iar cele respinse se pliază abia după verdict.</p>
+                <p class="help-text">Cât timp o postare este în analiză, conținutul ei este acoperit, dar spațiul rămâne rezervat. ATENȚIE: cu un model local lent (ex. gemma3:4b) feed-ul poate părea gol minute întregi până sosesc verdictele — lasă dezactivat dacă folosești Ollama local. Dezactivat = postările rămân vizibile până la verdict, iar cele respinse se pliază/ascund imediat după.</p>
               </div>
               <label class="switch">
                 <input type="checkbox" id="blurWhileScanningToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Ascunde automat pe Facebook (butonul nativ „Ascunde postarea”)</strong>
+                <p class="help-text">Pentru fiecare postare filtrată, extensia deschide meniul „···” al postării și apasă „Ascunde postarea” — feed-ul rămâne curat permanent, iar algoritmul Facebook primește semnalul negativ. Poți anula oricând din meniul postării / Feed Preferences.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="autoHideOnFacebookToggle" />
                 <span class="slider"></span>
               </label>
             </div>

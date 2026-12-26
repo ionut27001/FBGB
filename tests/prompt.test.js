@@ -104,7 +104,8 @@ test('checkFastPath prioritizes whitelist, then blocked keywords, then sponsored
     ...DEFAULT_SETTINGS,
     whitelistedAuthors: ['Prieten Bun'],
     blockedKeywords: ['crypto', 'pariuri'],
-    fastBlockSponsored: true
+    fastBlockSponsored: true,
+    categories: { ...DEFAULT_SETTINGS.categories, sales: true }
   };
 
   const allowed = checkFastPath(
@@ -156,8 +157,10 @@ test('checkFastPath handles blockedAuthors, recommended widgets, and unfollowed 
   const settings = {
     ...DEFAULT_SETTINGS,
     blockedAuthors: ['Affidea', 'Șoșoacă'],
+    fastBlockSponsored: true,
     fastBlockRecommended: true,
-    blockUnfollowedPosts: true
+    blockUnfollowedPosts: true,
+    categories: { ...DEFAULT_SETTINGS.categories, recommended: true, sales: true }
   };
 
   const blockedPage = checkFastPath(
@@ -223,9 +226,14 @@ test('buildClassificationMessages avoids literal template echo and respects allo
 });
 
 test('checkFastPath blocks Facebook native Conținut AI label instantly when fastBlockLabeledAI is enabled', () => {
+  const aiEnabled = {
+    ...DEFAULT_SETTINGS,
+    fastBlockLabeledAI: true,
+    categories: { ...DEFAULT_SETTINGS.categories, ai_slop: true }
+  };
   const res = checkFastPath(
     { author: 'XenoSphere', text: 'A stranger from another world...', isLabeledAI: true },
-    DEFAULT_SETTINGS
+    aiEnabled
   );
   assert.equal(res.handled, true);
   assert.equal(res.shouldFilter, true);
@@ -234,7 +242,7 @@ test('checkFastPath blocks Facebook native Conținut AI label instantly when fas
 
   const disabled = checkFastPath(
     { author: 'XenoSphere', text: 'A stranger from another world...', isLabeledAI: true },
-    { ...DEFAULT_SETTINGS, fastBlockLabeledAI: false }
+    { ...aiEnabled, fastBlockLabeledAI: false }
   );
   assert.equal(disabled.handled, false);
 });
@@ -261,12 +269,36 @@ test('CLASSIFICATION_SCHEMA and SETTINGS_PROFILES.calm_senior include all 8 cate
   assert.equal(parsed.scores.scams_pseudoscience, 0.9);
   assert.equal(parsed.scores.clickbait_manipulation, 0.75);
 
-  const verdict = evaluateVerdict(parsed.scores, DEFAULT_SETTINGS, parsed.reason);
+  const verdict = evaluateVerdict(
+    parsed.scores,
+    {
+      ...DEFAULT_SETTINGS,
+      categories: {
+        ...DEFAULT_SETTINGS.categories,
+        scams_pseudoscience: true,
+        clickbait_manipulation: true
+      }
+    },
+    parsed.reason
+  );
   assert.equal(verdict.shouldFilter, true);
   assert.deepEqual(
     verdict.matchedCategories.map((c) => c.id),
     ['scams_pseudoscience', 'clickbait_manipulation']
   );
+
+  // Defaults: only politics, negative sentiment and incitement are filtered.
+  assert.equal(DEFAULT_SETTINGS.categories.hate, true);
+  assert.equal(DEFAULT_SETTINGS.categories.negativity, true);
+  assert.equal(DEFAULT_SETTINGS.categories.politics, true);
+  assert.equal(DEFAULT_SETTINGS.categories.ai_slop, false);
+  assert.equal(DEFAULT_SETTINGS.categories.sales, false);
+  assert.equal(DEFAULT_SETTINGS.categories.recommended, false);
+  assert.equal(DEFAULT_SETTINGS.categories.scams_pseudoscience, false);
+  assert.equal(DEFAULT_SETTINGS.categories.clickbait_manipulation, false);
+  assert.equal(DEFAULT_SETTINGS.fastBlockSponsored, false);
+  assert.equal(DEFAULT_SETTINGS.fastBlockRecommended, false);
+  assert.equal(DEFAULT_SETTINGS.autoHideOnFacebook, true);
 
   const senior = SETTINGS_PROFILES.calm_senior;
   assert.equal(senior.displayMode, 'hide');
@@ -298,7 +330,10 @@ test('parseModelOutput recovers valid categories when reason is truncated by rep
 test('checkFastPath blocks fake "... Vezi mai mult" clickbait links instantly without AI', () => {
   const res = checkFastPath(
     { author: 'Pagina Blocată Test', text: 'A demisionat Ursula... Vezi mai mult', isFakeSeeMore: true },
-    DEFAULT_SETTINGS
+    {
+      ...DEFAULT_SETTINGS,
+      categories: { ...DEFAULT_SETTINGS.categories, clickbait_manipulation: true }
+    }
   );
   assert.equal(res.handled, true);
   assert.equal(res.shouldFilter, true);

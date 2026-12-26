@@ -1,7 +1,13 @@
 $ErrorActionPreference = 'Stop'
 
+# Registers Windows autostart for local Ollama (needed by FBGB when provider = Ollama).
+# - Scheduled task at logon (with a short delay so the desktop/GPU is ready)
+# - Runs scripts\ollama-autostart.cmd, which restarts `ollama serve` if it exits
+# - Falls back to a Startup-folder shortcut if task registration is not allowed
+
 $TaskName = 'FBGB-Ollama-AutoStart'
 $ShortcutPath = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\FBGB-Ollama-AutoStart.lnk'
+$WrapperPath = Join-Path $PSScriptRoot 'ollama-autostart.cmd'
 $OllamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
 
 if (-not (Test-Path -LiteralPath $OllamaExe)) {
@@ -12,9 +18,14 @@ if (-not (Test-Path -LiteralPath $OllamaExe)) {
 }
 
 if (-not (Test-Path -LiteralPath $OllamaExe)) {
-  throw "ollama.exe nu a fost gasit la '$OllamaExe'."
+  throw "ollama.exe nu a fost gasit la '$OllamaExe'. Instaleaza Ollama mai intai."
 }
 
+if (-not (Test-Path -LiteralPath $WrapperPath)) {
+  throw "Wrapper-ul '$WrapperPath' lipseste (scripts\ollama-autostart.cmd)."
+}
+
+# Persistent user env vars (also useful if Ollama is started from the tray app).
 $envVars = @{
   'OLLAMA_ORIGINS' = '*'
   'OLLAMA_FLASH_ATTENTION' = '1'
@@ -26,20 +37,27 @@ foreach ($entry in $envVars.GetEnumerator()) {
   [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'User')
   Set-Item -Path "Env:$($entry.Key)" -Value $entry.Value
 }
-Write-Output "User environment variables updated (OLLAMA_ORIGINS, OLLAMA_FLASH_ATTENTION, OLLAMA_KV_CACHE_TYPE, OLLAMA_KEEP_ALIVE)."
+Write-Output 'User environment variables updated (OLLAMA_ORIGINS, OLLAMA_FLASH_ATTENTION, OLLAMA_KV_CACHE_TYPE, OLLAMA_KEEP_ALIVE).'
 
 $taskRegistered = $false
 try {
-  $action = New-ScheduledTaskAction -Execute $OllamaExe -Argument 'serve'
+  # Remove stale registration so changes below are applied cleanly.
+  if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+  }
+
+  $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$WrapperPath`"" -WorkingDirectory $PSScriptRoot
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+  try { $trigger.Delay = 'PT20S' } catch { }
   $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
   $settings = New-ScheduledTaskSettingsSet `
     -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries `
     -StartWhenAvailable `
     -ExecutionTimeLimit ([TimeSpan]::Zero) `
-    -RestartCount 3 `
+    -RestartCount 999 `
     -RestartInterval (New-TimeSpan -Minutes 1) `
+    -MultipleInstances IgnoreNew `
     -Hidden
 
   Register-ScheduledTask `
@@ -48,7 +66,7 @@ try {
     -Trigger $trigger `
     -Principal $principal `
     -Settings $settings `
-    -Description 'Porneste automat serverul local Ollama cu optimizari RTX 3050 Ti si CORS pentru extensia FBGB.' `
+    -Description 'Porneste automat serverul local Ollama la logon, cu optimizari RTX 3050 Ti si CORS pentru extensia FBGB.' `
     -Force | Out-Null
 
   $taskRegistered = $true
@@ -56,7 +74,7 @@ try {
     Remove-Item -LiteralPath $ShortcutPath -Force -ErrorAction SilentlyContinue
   }
   $taskInfo = Get-ScheduledTask -TaskName $TaskName
-  Write-Output "ScheduledTask '$TaskName' registered (State: $($taskInfo.State))."
+  Write-Output "ScheduledTask '$TaskName' registered (State: $($taskInfo.State), trigger: AtLogOn + 20s delay, auto-restart)."
 } catch {
   Write-Warning "Register-ScheduledTask failed ($($_.Exception.Message)); falling back to Startup shortcut..."
 }
@@ -64,27 +82,40 @@ try {
 if (-not $taskRegistered) {
   $wsh = New-Object -ComObject WScript.Shell
   $lnk = $wsh.CreateShortcut($ShortcutPath)
-  $lnk.TargetPath = $OllamaExe
-  $lnk.Arguments = 'serve'
-  $lnk.WorkingDirectory = Split-Path -Parent $OllamaExe
+  $lnk.TargetPath = 'cmd.exe'
+  $lnk.Arguments = "/c `"$WrapperPath`""
+  $lnk.WorkingDirectory = $PSScriptRoot
   $lnk.WindowStyle = 7
   $lnk.Description = 'FBGB Ollama Auto-Start'
   $lnk.Save()
   Write-Output "Fallback Startup shortcut created at '$ShortcutPath'."
 }
 
-$running = $false
-try {
-  $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2 -ErrorAction Stop
-  $running = $true
-  Write-Output "Ollama is already running on 127.0.0.1:11434 (models: $(($tags.models | ForEach-Object { $_.name }) -join ', '))."
-} catch {
-  $running = $false
+# Start now if nothing is listening yet (and wait for the API to answer).
+function Test-OllamaApi {
+  try {
+    $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2 -ErrorAction Stop
+    return $tags
+  } catch {
+    return $null
+  }
 }
 
-if (-not $running) {
-  Start-Process -FilePath $OllamaExe -ArgumentList 'serve' -WindowStyle Hidden
-  Start-Sleep -Seconds 2
-  $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 5 -ErrorAction Stop
-  Write-Output "Started Ollama on 127.0.0.1:11434 (models: $(($tags.models | ForEach-Object { $_.name }) -join ', '))."
+$tags = Test-OllamaApi
+if (-not $tags) {
+  if ($taskRegistered) {
+    Start-ScheduledTask -TaskName $TaskName
+  } else {
+    Start-Process -FilePath 'cmd.exe' -ArgumentList "/c `"$WrapperPath`"" -WindowStyle Hidden
+  }
+  for ($i = 0; $i -lt 20 -and -not $tags; $i++) {
+    Start-Sleep -Seconds 1
+    $tags = Test-OllamaApi
+  }
+}
+
+if ($tags) {
+  Write-Output "Ollama ruleaza pe 127.0.0.1:11434 (modele: $((($tags.models | ForEach-Object { $_.name }) -join ', ')))."
+} else {
+  Write-Warning 'Ollama nu a raspuns inca pe 127.0.0.1:11434. Verifica manual: ollama serve'
 }

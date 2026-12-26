@@ -31,6 +31,7 @@ const exportJsonBtn = document.getElementById('exportJsonBtn');
 const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
 // Tab 2 elements
+const applyPoliticsProfileBtn = document.getElementById('applyPoliticsProfileBtn');
 const applySeniorProfileBtn = document.getElementById('applySeniorProfileBtn');
 const applyDebugProfileBtn = document.getElementById('applyDebugProfileBtn');
 const providerSelect = document.getElementById('providerSelect');
@@ -55,6 +56,7 @@ const blockUnfollowedToggle = document.getElementById('blockUnfollowedToggle');
 const fastRoPoliticsToggle = document.getElementById('fastRoPoliticsToggle');
 const scanningBadgeToggle = document.getElementById('scanningBadgeToggle');
 const blurWhileScanningToggle = document.getElementById('blurWhileScanningToggle');
+const autoHideOnFacebookToggle = document.getElementById('autoHideOnFacebookToggle');
 const dedupePostsToggle = document.getElementById('dedupePostsToggle');
 const verdictBadgeToggle = document.getElementById('verdictBadgeToggle');
 const customInstructionsInput = document.getElementById('customInstructionsInput');
@@ -631,6 +633,7 @@ function hydrateSettingsForm() {
   fastRoPoliticsToggle.checked = Boolean(currentSettings.fastBlockRoPolitics);
   scanningBadgeToggle.checked = Boolean(currentSettings.showScanningBadge);
   blurWhileScanningToggle.checked = currentSettings.blurWhileScanning !== false;
+  autoHideOnFacebookToggle.checked = currentSettings.autoHideOnFacebook !== false;
   dedupePostsToggle.checked = currentSettings.dedupePosts !== false;
   verdictBadgeToggle.checked = currentSettings.showVerdictBadge !== false;
   customInstructionsInput.value = currentSettings.customInstructions || '';
@@ -677,6 +680,7 @@ async function persistSettingsFromForm() {
     fastBlockRoPolitics: fastRoPoliticsToggle.checked,
     showScanningBadge: scanningBadgeToggle.checked,
     blurWhileScanning: blurWhileScanningToggle.checked,
+    autoHideOnFacebook: autoHideOnFacebookToggle.checked,
     dedupePosts: dedupePostsToggle.checked,
     showVerdictBadge: verdictBadgeToggle.checked,
     customInstructions: customInstructionsInput.value.trim(),
@@ -747,6 +751,12 @@ clearCacheBtn.addEventListener('click', async () => {
 saveSettingsBtn.addEventListener('click', persistSettingsFromForm);
 dedupePostsToggle.addEventListener('change', () => {
   savePartialSettings({ dedupePosts: dedupePostsToggle.checked });
+});
+
+applyPoliticsProfileBtn.addEventListener('click', async () => {
+  await savePartialSettings(SETTINGS_PROFILES.only_politics_negative);
+  hydrateSettingsForm();
+  showSaveToast('Profil „Doar Politică + Negativ + Instigare” aplicat!');
 });
 
 applySeniorProfileBtn.addEventListener('click', async () => {

@@ -2,21 +2,28 @@
 
 Extensie Manifest V3 care filtrează în timp real postările de pe Facebook folosind un **model AI local** optimizat pentru **NVIDIA RTX 3050 Ti Laptop (4 GB VRAM)** prin **Ollama** (sau orice server compatibil OpenAI precum LM Studio / `llama.cpp`).
 
-## Ce filtrează (cu toggles individuale)
-- **Instigare la ură** — rasism, xenofobie, hărțuire, insulte, incitare la violență
-- **Sentimente negative** — rage-bait, panică/clickbait senzaționalist (ex. „VINE URGIA!”), scandal, spam emoțional
+## Ce filtrează
+
+Implicit (profilul „Doar Politică + Negativ + Instigare”) sunt active **doar** aceste trei teme:
 - **Politică & Propagandă** — propagandă politică, cult al personalității, politicieni și partide RO fără substanță/raționament real (păstrează analizele argumentate)
-- **Conținut generat cu AI** — texte tipic AI/ChatGPT, povești inventate emotive, imagini AI slop (opțional și multimodal)
-- **Vânzări & Reclame** — postări sponsorizate (inclusiv blocare instant fără GPU), servicii comerciale / clinici, butoane CTA („Cumpără”), linkuri afiliate
-- **Pagini & Grupuri recomandate** — widget-uri „Sugestii de grupuri”, „Pagini recomandate”, postări de la pagini/grupuri neurmărite („Urmărește” / „Înscrie-te”)
+- **Sentimente negative** — rage-bait, panică/clickbait senzaționalist (ex. „VINE URGIA!”), scandal, spam emoțional
+- **Instigare la ură** — rasism, xenofobie, hărțuire, insulte, incitare la violență
+
+Restul categoriilor există în Setări, dar sunt **dezactivate implicit** (pot fi pornite manual):
+- **Conținut generat cu AI** — texte tipic AI/ChatGPT, povești inventate emotive, imagini AI slop
+- **Vânzări & Reclame** — postări sponsorizate, servicii comerciale / clinici, butoane CTA, linkuri afiliate
+- **Pagini & Grupuri recomandate** — widget-uri „Sugestii de grupuri”, „Pagini recomandate”, postări neurmărite
+- **Escrocherii & Leacuri false** / **Clickbait & Manipulare emoțională**
 
 ## Funcționalități
 - **Popup rapid** cu switch ON/OFF, toggles pe fiecare categorie, selector mod afișare (`Banner` / `Ascunde` / `Blur`), status live Ollama și contoare.
 - **Pagină dedicată („Postări filtrate & Setări”)** cu:
   - Istoric complet al postărilor filtrate (căutare, filtrare pe categorie, sortare, link direct spre postare, buton „Permite autorul” / „Blochează pagina”, export JSON).
-  - Configurare model AI, preseturi pentru 4 GB VRAM, toggle analiză imagini (Vision), slider sensibilitate, filtre rapide (Sponsorizat, Recomandări, Politicieni RO fără diacritice), cuvinte-cheie, pagini blocate și whitelist autori.
+  - Configurare model AI, preseturi pentru 4 GB VRAM, toggle analiză imagini (Vision), slider sensibilitate, filtre rapide, cuvinte-cheie, pagini blocate și whitelist autori.
   - **Test Live AI (Playground)** pentru testarea clasificării pe orice text.
-- **Feed stabil (fără reordonare)**: cât timp o postare este în analiză, conținutul ei este acoperit, dar spațiul rămâne rezervat — feed-ul nu sare, nu clipește și nu se reordonează când sosesc verdictele. Când Facebook re-randează/inserează din nou o postare, verdictul se aplică instant din cache (fără flash și fără un nou apel AI).
+- **Feed stabil, fără reordonare**: postările nu sunt niciodată mutate/reordonate; cele care trebuie scoase sunt doar ascunse pe loc (`display:none`). Când Facebook re-randează/inserează din nou o postare, verdictul se aplică instant din cache (fără flash și fără un nou apel AI).
+- **Filtrare continuă la scroll**: feed-ul Facebook se derulează într-un container intern, deci extensia ascultă scroll-ul în faza de captură (pe orice container) + are o plasă de siguranță periodică — postările care apar la scroll sunt analizate și filtrate la fel ca prima pagină.
+- **Ascundere automată pe Facebook (nativ)**: pentru fiecare postare filtrată, extensia deschide meniul „···” al postării și apasă opțiunea nativă de ascundere („Nu mă interesează” / „Ascunde postarea”, după cum o oferă Facebook pe suprafața respectivă). Dacă meniul nu oferă nicio opțiune de ascundere, postarea rămâne ascunsă local de extensie. Se poate opri din Setări.
 - **CORS automat**: regula statică `declarativeNetRequest` elimină header-ul `Origin` pe cererile locale către `localhost` / `127.0.0.1`, evitând eroarea `403 Forbidden` din Ollama.
 
 ---
@@ -30,7 +37,17 @@ Variabile de mediu recomandate (setate persistent în Windows User Environment):
 
 Modele descărcate / recomandate pentru 4 GB VRAM:
 - **`qwen2.5:3b`** (~1.9 GB VRAM — implicit, foarte rapid pe text RO/EN)
-- **`gemma3:4b`** (~3.3 GB VRAM — multimodal Vision: poate analiza și imagini/banere gen „VINE URGIA!” sau AI slop vizual)
+- **`gemma3:4b`** (~3.3 GB VRAM — multimodal Vision; pe 4 GB e lent cu imagini, așa că **Vision e dezactivat implicit**)
+
+### Pornire automată la logon (Windows)
+
+Rulează o dată (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+Creează task-ul `FBGB-Ollama-AutoStart` (AtLogOn, cu 20s întârziere) care rulează `scripts\ollama-autostart.cmd` — un wrapper ce repornește automat `ollama serve` dacă procesul iese sau se blochează. Verificare rapidă: `http://127.0.0.1:11434/api/tags`. Dezinstalare: `scripts\uninstall-autostart.ps1`.
 
 Dacă vrei să pornești Ollama manual cu aceste opțiuni, poți folosi și scriptul `scripts\start-ollama-cors.cmd`.
 

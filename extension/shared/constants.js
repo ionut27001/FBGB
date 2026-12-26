@@ -124,7 +124,37 @@ export const MODEL_PRESETS = [
   }
 ];
 
+export const SETTINGS_VERSION = 2;
+
+// The only three themes the filter is allowed to remove:
+// politics, negative sentiment, and incitement/hate ("instigare").
+// Everything else (ads, AI slop, recommendations, dedupe, etc.) is kept.
+export const FILTER_ONLY_POLITICS_NEGATIVE = {
+  categories: {
+    hate: true,
+    negativity: true,
+    politics: true,
+    ai_slop: false,
+    sales: false,
+    recommended: false,
+    scams_pseudoscience: false,
+    clickbait_manipulation: false
+  },
+  fastBlockSponsored: false,
+  fastBlockLabeledAI: false,
+  fastBlockRecommended: false,
+  blockUnfollowedPosts: false,
+  fastBlockRoPolitics: true,
+  dedupePosts: false,
+  blurWhileScanning: false,
+  visionEnabled: false,
+  // "doar să le filtreze ascunzând ce e de scos": filtered posts are hidden, not
+  // turned into banners, and nothing is reordered.
+  displayMode: 'hide'
+};
+
 export const DEFAULT_SETTINGS = {
+  settingsVersion: SETTINGS_VERSION,
   enabled: true,
   provider: 'ollama', // 'ollama' | 'openai' | 'deepseek'
   endpoint: 'http://localhost:11434',
@@ -132,26 +162,27 @@ export const DEFAULT_SETTINGS = {
   model: 'qwen2.5:3b',
   visionEnabled: false,
   threshold: 0.65,
-  displayMode: 'collapse', // 'collapse' | 'hide' | 'blur'
+  displayMode: 'hide', // 'collapse' | 'hide' | 'blur'
   showScanningBadge: true,
-  blurWhileScanning: true,
+  blurWhileScanning: false,
+  autoHideOnFacebook: true,
   showVerdictBadge: true,
-  fastBlockSponsored: true,
+  fastBlockSponsored: false,
   allowPersonalSales: true,
-  fastBlockLabeledAI: true,
-  fastBlockRecommended: true,
-  blockUnfollowedPosts: true,
+  fastBlockLabeledAI: false,
+  fastBlockRecommended: false,
+  blockUnfollowedPosts: false,
   fastBlockRoPolitics: true,
-  dedupePosts: true,
+  dedupePosts: false,
   categories: {
     hate: true,
     negativity: true,
     politics: true,
-    ai_slop: true,
-    sales: true,
-    recommended: true,
-    scams_pseudoscience: true,
-    clickbait_manipulation: true
+    ai_slop: false,
+    sales: false,
+    recommended: false,
+    scams_pseudoscience: false,
+    clickbait_manipulation: false
   },
   blockedKeywords: [],
   blockedAuthors: [],
@@ -160,6 +191,13 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const SETTINGS_PROFILES = {
+  only_politics_negative: {
+    ...FILTER_ONLY_POLITICS_NEGATIVE,
+    displayMode: 'hide',
+    showScanningBadge: true,
+    showVerdictBadge: false,
+    threshold: 0.65
+  },
   calm_senior: {
     displayMode: 'hide',
     blurWhileScanning: true,
@@ -228,7 +266,7 @@ export const LIMITS = {
   MAX_ERROR_LOG: 100,
   ERROR_LOG_ENDPOINT: 'http://127.0.0.1:17420/log',
   CACHE_TTL_MS: 24 * 60 * 60 * 1000,
-  LLM_TIMEOUT_MS: 45000,
+  LLM_TIMEOUT_MS: 90000,
   IMAGE_FETCH_TIMEOUT_MS: 4000,
   IMAGE_MAX_SIDE: 512,
   QUEUE_MAX_SIZE: 80

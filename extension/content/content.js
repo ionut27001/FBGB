@@ -49,23 +49,24 @@
     threshold: 0.65,
     displayMode: 'collapse',
     showScanningBadge: true,
-    blurWhileScanning: true,
+    blurWhileScanning: false,
+    autoHideOnFacebook: true,
     showVerdictBadge: true,
-    fastBlockSponsored: true,
-    fastBlockLabeledAI: true,
-    fastBlockRecommended: true,
-    blockUnfollowedPosts: true,
+    fastBlockSponsored: false,
+    fastBlockLabeledAI: false,
+    fastBlockRecommended: false,
+    blockUnfollowedPosts: false,
     fastBlockRoPolitics: true,
-    dedupePosts: true,
+    dedupePosts: false,
     categories: {
       hate: true,
       negativity: true,
       politics: true,
-      ai_slop: true,
-      sales: true,
-      recommended: true,
-      scams_pseudoscience: true,
-      clickbait_manipulation: true
+      ai_slop: false,
+      sales: false,
+      recommended: false,
+      scams_pseudoscience: false,
+      clickbait_manipulation: false
     },
     blockedKeywords: [],
     blockedAuthors: [],
@@ -76,9 +77,9 @@
   const elementState = new WeakMap();
   const visibleElements = new Set();
   const seenDedupKeys = new Map();
-  // Feed units that turned out not to be postable content (widgets, separators,
-  // skeletons). Never shield/retry them, otherwise they would flicker on each scan.
-  const skippedElements = new WeakSet();
+  // Feed units that turned out to hold no postable content yet. Retried later,
+  // because Facebook can hydrate/expand a feed unit after it was first inserted.
+  const skippedUntil = new WeakMap();
   // hash -> analysis result, so posts Facebook re-renders/re-inserts are shown
   // or hidden instantly from memory instead of flashing back and re-running the AI.
   const verdictCache = new Map();
@@ -91,10 +92,11 @@
     lastError: ''
   };
 
-  const MAX_NEW_PER_SCAN = 20;
+  const MAX_NEW_PER_SCAN = 8;
 
   let scanTimer = null;
   let scrollTimer = null;
+  let lastScanAt = 0;
   let floatingStatusEl = null;
   let loggedFeedStructure = false;
   let lastKnownPath = String(location.pathname || '');
@@ -242,7 +244,7 @@
   }
 
   function sendMessage(payload) {
-    const timeoutMs = payload?.type === MSG.ANALYZE_POST ? 55000 : 15000;
+    const timeoutMs = payload?.type === MSG.ANALYZE_POST ? 105000 : 15000;
     return new Promise((resolve) => {
       let settled = false;
       const timer = setTimeout(() => {
@@ -653,6 +655,253 @@
     return btn;
   }
 
+  // --------------------------------------------------------------------------
+  // Automatic native Facebook "Ascunde postarea" for filtered posts
+  // --------------------------------------------------------------------------
+  const nativeHideQueue = [];
+  const NATIVE_HIDE_MAX_FAILURES = 4;
+  let nativeHideRunning = false;
+  let nativeHideFailures = 0;
+
+  const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function isElementReallyVisible(node) {
+    if (!node || !node.isConnected) return false;
+    const rect = node.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const cs = window.getComputedStyle(node);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) !== 0;
+  }
+
+  function findPostMenuButton(el) {
+    for (const node of el.querySelectorAll('[aria-label]')) {
+      if (node.closest('.fbgb-ui')) continue;
+      const label = normStr(node.getAttribute('aria-label') || '');
+      if (!label.includes('actiuni pentru aceasta postare') && !label.includes('actions for this post')) continue;
+      const tag = String(node.tagName || '').toUpperCase();
+      const role = String(node.getAttribute('role') || '').toLowerCase();
+      if (tag === 'BUTTON' || tag === 'A' || role === 'button' || role === 'link') return node;
+    }
+    return null;
+  }
+
+  // Hide/Not-interested labels differ between Facebook surfaces: the feed menu
+  // usually offers "Nu mă interesează" (Not interested), other surfaces offer
+  // "Ascunde postarea". Only exact labels are matched so we never hit
+  // "Ascunde toate postările de la X" (which would hide the whole author/page).
+  const HIDE_ITEM_RE = /^(ascunde postarea|ascunde aceasta postare|hide post|hide this post)$/;
+  const NOT_INTERESTED_RE = /^(nu ma intereseaza|not interested)$/;
+  const MORE_OPTIONS_RE = /^(mai multe optiuni|more options)$/;
+
+  function visibleMenuItems() {
+    const items = [];
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      if (!isElementReallyVisible(menu)) continue;
+      for (const node of menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="button"], button, a')) {
+        if (!isElementReallyVisible(node) || node.closest('.fbgb-ui')) continue;
+        const text = normStr(`${node.getAttribute('aria-label') || ''} ${node.textContent || ''}`)
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!text || text.length > 80) continue;
+        items.push({ node, text });
+      }
+    }
+    return items;
+  }
+
+  function findOpenMenuHideItem() {
+    const items = visibleMenuItems();
+    const notInterested = items.find((it) => NOT_INTERESTED_RE.test(it.text));
+    const hide = items.find((it) => HIDE_ITEM_RE.test(it.text));
+    return hide ? hide.node : (notInterested ? notInterested.node : null);
+  }
+
+  function findMoreOptionsItem() {
+    return visibleMenuItems().find((it) => MORE_OPTIONS_RE.test(it.text))?.node || null;
+  }
+
+  function findConfirmHideButton() {
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+      if (!isElementReallyVisible(dialog)) continue;
+      for (const btn of dialog.querySelectorAll('[role="button"], button, [role="menuitem"]')) {
+        const text = normStr(`${btn.textContent || ''} ${btn.getAttribute('aria-label') || ''}`).trim();
+        if (/^(ascunde|ascunde postarea|hide|hide post)$/.test(text)) return btn;
+      }
+    }
+    return null;
+  }
+
+  async function closeOpenFbMenu(menuBtn) {
+    const anyMenuVisible = () => Array.from(document.querySelectorAll('[role="menu"]')).some(isElementReallyVisible);
+    if (!anyMenuVisible()) return;
+    await sleepMs(150);
+    try { menuBtn?.click?.(); } catch { /* ignore */ }
+    await sleepMs(140);
+    for (let i = 0; i < 3 && anyMenuVisible(); i += 1) {
+      const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+      try {
+        target.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true
+        }));
+      } catch { /* ignore */ }
+      try {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          document.body.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, clientX: 5, clientY: 5
+          }));
+        }
+      } catch { /* ignore */ }
+      await sleepMs(200);
+    }
+  }
+
+  async function tryNativeHideForPost(el) {
+    // A hidden ("display:none") post cannot open its own menu. While the native
+    // hide runs, keep the layout but make the content invisible instead.
+    const wasModeHidden = el.classList.contains('fbgb-mode-hide');
+    if (wasModeHidden) {
+      el.classList.remove('fbgb-mode-hide');
+      el.style.setProperty('visibility', 'hidden', 'important');
+    }
+    let ok = false;
+    try {
+      ok = await performNativeHide(el);
+    } finally {
+      try { el.style.removeProperty('visibility'); } catch { /* ignore */ }
+      if (!ok && wasModeHidden && el.isConnected) el.classList.add('fbgb-mode-hide');
+    }
+    return ok;
+  }
+
+  async function performNativeHide(el) {
+    // Dismiss any menu left over from a previous attempt so clicks hit the right one.
+    await closeOpenFbMenu(null);
+
+    // 1) Some layouts render a visible native hide control directly in the card.
+    const direct = adapter.findNativeHideButton?.(el);
+    if (direct && isElementReallyVisible(direct) && !direct.closest('.fbgb-ui')) {
+      direct.click();
+      await sleepMs(160);
+      const confirm = findConfirmHideButton();
+      if (confirm) confirm.click();
+      return true;
+    }
+
+    // 2) Standard path: open the post "···" menu, then click the hide entry.
+    const menuBtn = findPostMenuButton(el);
+    if (!menuBtn || !menuBtn.isConnected) return false;
+    try {
+      menuBtn.click();
+    } catch {
+      return false;
+    }
+
+    let target = null;
+    for (let attempt = 0; attempt < 8 && !target; attempt += 1) {
+      await sleepMs(140);
+      target = findOpenMenuHideItem();
+    }
+
+    // 3) Some surfaces tuck the hide entry under "Mai multe opțiuni".
+    if (!target) {
+      const more = findMoreOptionsItem();
+      if (more) {
+        try {
+          more.click();
+        } catch { /* ignore */ }
+        for (let attempt = 0; attempt < 6 && !target; attempt += 1) {
+          await sleepMs(150);
+          target = findOpenMenuHideItem();
+        }
+      }
+    }
+
+    if (!target) {
+      await closeOpenFbMenu(menuBtn);
+      return false;
+    }
+
+    try {
+      target.click();
+    } catch {
+      await closeOpenFbMenu(menuBtn);
+      return false;
+    }
+    await sleepMs(300);
+    const confirm = findConfirmHideButton();
+    if (confirm) confirm.click();
+    // Facebook keeps the post menu open after hiding (offering "Reafișează
+    // postarea"); close it so it does not sit on top of the feed.
+    await closeOpenFbMenu(menuBtn);
+    return true;
+  }
+
+  function queueNativeHide(el, state) {
+    if (!currentSettings.autoHideOnFacebook) return;
+    if (!el || !el.isConnected) return;
+    if (state.nativeHideAttempted) return;
+    state.nativeHideAttempted = true;
+    nativeHideQueue.push({ el, state });
+    if (nativeHideQueue.length > 40) nativeHideQueue.splice(0, nativeHideQueue.length - 40);
+    void runNativeHideQueue();
+  }
+
+  async function runNativeHideQueue() {
+    if (nativeHideRunning) return;
+    nativeHideRunning = true;
+    try {
+      while (nativeHideQueue.length > 0) {
+        if (!currentSettings.enabled || !currentSettings.autoHideOnFacebook) {
+          nativeHideQueue.length = 0;
+          break;
+        }
+        if (nativeHideFailures >= NATIVE_HIDE_MAX_FAILURES) {
+          // Cooldown instead of giving up for the whole session: some surfaces
+          // (e.g. search results) have no "Ascunde postarea" entry in the menu.
+          nativeHideFailures = 0;
+          nativeHideQueue.length = 0;
+          await sleepMs(12000);
+          break;
+        }
+        const job = nativeHideQueue.shift();
+        if (!job.el.isConnected) continue;
+        let ok = false;
+        try {
+          ok = await tryNativeHideForPost(job.el);
+        } catch {
+          ok = false;
+        }
+        if (ok) {
+          nativeHideFailures = 0;
+          job.state.hiddenOnFacebook = true;
+          job.state.shielded = false;
+          if (job.el.isConnected) renderElement(job.el);
+        } else {
+          nativeHideFailures += 1;
+        }
+        try {
+          sendMessage({
+            type: MSG.REPORT_ERROR,
+            entry: {
+              level: 'info',
+              source: 'content-diag',
+              event: 'native_hide',
+              ok,
+              author: job.state.post?.author || null,
+              hash: job.state.hash || null,
+              failures: nativeHideFailures
+            }
+          });
+        } catch {
+          // diagnostics are best-effort
+        }
+        await sleepMs(380);
+      }
+    } finally {
+      nativeHideRunning = false;
+    }
+  }
+
   function createSourceChip(state, verdict) {
     const badge = formatBlockerBadge(state, verdict);
     const chip = document.createElement('span');
@@ -845,6 +1094,7 @@
     if (state.isDuplicate) {
       if (currentSettings.dedupePosts !== false) {
         el.classList.add('fbgb-mode-hide');
+        queueNativeHide(el, state);
         return;
       }
       state.isDuplicate = false;
@@ -873,6 +1123,12 @@
     if (!verdict.shouldFilter) {
       renderVerdictBadgeForCleanOrError(el, state, verdict);
       return;
+    }
+
+    // Ask Facebook itself to hide the post (native "Ascunde postarea"): the feed
+    // stays clean permanently and the algorithm receives the negative signal.
+    if (!state.revealedByUser) {
+      queueNativeHide(el, state);
     }
 
     const displayName = getHeaderDisplayName(state.post);
@@ -1172,7 +1428,8 @@
       hiddenByUser: Boolean(keep && keep.hiddenByUser),
       analyzing: false,
       isDuplicate: false,
-      shielded: false
+      shielded: false,
+      nativeHideAttempted: Boolean(keep && keep.nativeHideAttempted)
     };
   }
 
@@ -1194,7 +1451,9 @@
 
     const post = adapter.extractPost(el);
     if (!post) {
-      skippedElements.add(el);
+      // Facebook sometimes inserts an empty/collapsing feed unit first and hydrates
+      // it a moment later; retry instead of writing the element off forever.
+      skippedUntil.set(el, Date.now() + 2500);
       unshieldElement(el);
       return;
     }
@@ -1242,6 +1501,13 @@
     intersectionObserver.observe(el);
     setScanningState(el, state, true);
 
+    // Never leave a post covered for long while a slow local model is queued:
+    // after 20s the content is revealed again, and the verdict is still applied
+    // whenever it arrives.
+    const shieldGuard = setTimeout(() => {
+      if (elementState.get(el) === state && state.analyzing) unshieldElement(el);
+    }, 20000);
+
     const priority = options.priority || (options.bypassCache ? 'high' : (visibleElements.has(el) ? 'high' : 'normal'));
     const res = await sendMessage({
       type: MSG.ANALYZE_POST,
@@ -1249,6 +1515,7 @@
       priority,
       bypassCache: Boolean(options.bypassCache)
     });
+    clearTimeout(shieldGuard);
 
     // A newer state may have replaced ours while we were waiting (re-render / settings).
     if (elementState.get(el) !== state) return;
@@ -1274,6 +1541,27 @@
 
     if (!el.isConnected) return;
 
+    try {
+      const verdict = res?.ok ? evaluateClientVerdict(state) : null;
+      sendMessage({
+        type: MSG.REPORT_ERROR,
+        entry: {
+          level: 'info',
+          source: 'content-diag',
+          event: 'verdict',
+          author: post.author || null,
+          hash: post.hash,
+          source: state.source || (res?.source || ''),
+          shouldFilter: verdict ? verdict.shouldFilter : null,
+          categories: verdict ? verdict.matchedCategories.map((c) => c.id) : [],
+          latencyMs: state.latencyMs || 0,
+          error: state.error || ''
+        }
+      });
+    } catch {
+      // diagnostics are best-effort
+    }
+
     setScanningState(el, state, false);
     renderElement(el);
     recomputeTabFilteredCount();
@@ -1281,10 +1569,12 @@
   }
 
   function scanFeed() {
+    lastScanAt = Date.now();
     if (!currentSettings.enabled || !syncRouteState()) return;
     const elements = adapter.findPostElements(document);
+    const retryNow = Date.now();
     const unprocessed = elements.filter(
-      (el) => el.isConnected && !elementState.has(el) && !skippedElements.has(el)
+      (el) => el.isConnected && !elementState.has(el) && !((skippedUntil.get(el) || 0) > retryNow)
     );
     const vh = window.innerHeight || 900;
 
@@ -1302,22 +1592,29 @@
       })
       .sort((a, b) => a.rank - b.rank);
 
-    if (isScanShieldActive()) {
-      // Cover every not-yet-classified feed unit immediately. The shield hides the
-      // content but keeps the exact layout box, so this cannot shift the page.
-      for (const el of elements) {
-        if (!elementState.has(el) && !skippedElements.has(el)) shieldElement(el);
+    // Lazy analysis: observe every candidate so IntersectionObserver picks it up
+    // when it scrolls into view, but only enqueue cards near the viewport now.
+    // This keeps a slow local model (Ollama, serial queue) responsive: the visible
+    // posts are judged first instead of queueing the whole feed at once.
+    for (const el of unprocessed) {
+      try {
+        intersectionObserver.observe(el);
+      } catch {
+        // ignore
       }
     }
 
-    const batch = ordered.slice(0, MAX_NEW_PER_SCAN);
+    const nearViewport = ordered.filter(
+      (item) => item.inViewport || item.rank < 100000 + vh + 500
+    );
+    const batch = nearViewport.slice(0, MAX_NEW_PER_SCAN);
     for (const item of batch) {
       processPostElement(item.el, {
         priority: item.inViewport ? 'high' : 'normal'
       });
     }
 
-    if (ordered.length > MAX_NEW_PER_SCAN) {
+    if (nearViewport.length > MAX_NEW_PER_SCAN) {
       setTimeout(scheduleScan, 500);
     }
 
@@ -1352,38 +1649,51 @@
 
   // Cover freshly inserted feed units in the same task, before the browser paints,
   // so a Facebook re-render can never flash a filtered post back into view.
+  // Returns true when the mutation batch looks like it brought a post, which is
+  // what drives rescanning (role="article" included: many builds use it for cards).
   function shieldNewNodes(mutations) {
-    if (!syncRouteState() || !isScanShieldActive()) return false;
+    if (!syncRouteState()) return false;
+    const shieldActive = isScanShieldActive();
+    const POST_LIKE_SELECTOR = '[data-pagelet^="FeedUnit"], [aria-posinset], [role="article"]';
+    const FEED_UNIT_SELECTOR = '[data-pagelet^="FeedUnit"], [aria-posinset]';
+    let foundPostLike = false;
     const roots = new Set();
     for (const m of mutations) {
       for (const node of m.addedNodes || []) {
         if (!(node instanceof HTMLElement)) continue;
         if (node.classList.contains('fbgb-ui')) continue;
 
+        const nestedPostLike = node.querySelectorAll?.(POST_LIKE_SELECTOR);
+        const matchesPostLike = node.matches?.(POST_LIKE_SELECTOR);
+        if (!matchesPostLike && (!nestedPostLike || nestedPostLike.length === 0)) continue;
+        foundPostLike = true;
+
         const feedUnitOf = (cand) => {
           if (!(cand instanceof HTMLElement)) return null;
-          if (cand.matches?.('[data-pagelet^="FeedUnit"], [aria-posinset]')) return cand;
-          return cand.closest?.('[data-pagelet^="FeedUnit"], [aria-posinset]') || null;
+          if (cand.matches?.(FEED_UNIT_SELECTOR)) return cand;
+          return cand.closest?.(FEED_UNIT_SELECTOR) || null;
         };
 
         const direct = feedUnitOf(node);
         if (direct) roots.add(direct);
-        const nested = node.querySelectorAll?.('[data-pagelet^="FeedUnit"], [aria-posinset]');
-        if (nested && nested.length > 0) {
-          for (const el of nested) {
+        if (nestedPostLike && nestedPostLike.length > 0) {
+          for (const el of nestedPostLike) {
             const unit = feedUnitOf(el);
             if (unit) roots.add(unit);
           }
         }
       }
     }
-    if (roots.size === 0) return false;
+    if (!foundPostLike) return false;
+    if (!shieldActive || roots.size === 0) return true;
 
+    const now = Date.now();
     for (const root of roots) {
       if (!root.isConnected) continue;
       // Cover only the outermost carrier, never nested units inside it.
       if (root.parentElement?.closest?.('[data-pagelet^="FeedUnit"], [aria-posinset]')) continue;
-      if (root.classList.contains(SHIELD_CLASS) || elementState.has(root) || skippedElements.has(root)) continue;
+      if (root.classList.contains(SHIELD_CLASS) || elementState.has(root)) continue;
+      if ((skippedUntil.get(root) || 0) > now) continue;
       if (adapter.isLoadingSkeleton?.(root) || adapter.isInsideMessagingUI?.(root)) continue;
       shieldElement(root);
     }
@@ -1422,17 +1732,24 @@
     }
   });
 
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (scrollTimer) clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        scrollTimer = null;
-        scanFeed();
-      }, 350);
-    },
-    { passive: true }
-  );
+  // Facebook scrolls an inner container, not the window, so a plain window scroll
+  // listener never fires while browsing the feed. Capture-phase listeners catch
+  // scrolls of any descendant; the interval is a last-resort safety net.
+  const onScrollActivity = () => {
+    if (scrollTimer) clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      scanFeed();
+    }, 300);
+  };
+  document.addEventListener('scroll', onScrollActivity, { passive: true, capture: true });
+  window.addEventListener('scroll', onScrollActivity, { passive: true });
+
+  setInterval(() => {
+    if (document.hidden || !currentSettings.enabled) return;
+    if (Date.now() - lastScanAt < 2000) return;
+    scanFeed();
+  }, 3000);
 
   window.addEventListener('popstate', () => {
     if (syncRouteState()) scheduleScan();

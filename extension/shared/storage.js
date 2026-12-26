@@ -1,7 +1,9 @@
 import {
   CATEGORY_IDS,
   DEFAULT_SETTINGS,
+  FILTER_ONLY_POLITICS_NEGATIVE,
   LIMITS,
+  SETTINGS_VERSION,
   STORAGE_KEYS
 } from './constants.js';
 
@@ -29,9 +31,10 @@ export function createEmptyStats() {
 
 export function mergeSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  return {
+  const merged = {
     ...DEFAULT_SETTINGS,
     ...src,
+    settingsVersion: SETTINGS_VERSION,
     categories: {
       ...DEFAULT_SETTINGS.categories,
       ...(src.categories && typeof src.categories === 'object' ? src.categories : {})
@@ -40,6 +43,28 @@ export function mergeSettings(raw) {
     blockedAuthors: Array.isArray(src.blockedAuthors) ? src.blockedAuthors : [],
     whitelistedAuthors: Array.isArray(src.whitelistedAuthors) ? src.whitelistedAuthors : []
   };
+
+  // One-time migration for installs saved before settings v2: the user asked the
+  // extension to remove ONLY politics / negative sentiment / incitement posts.
+  // Keeps their provider, model, API key, threshold, display mode and custom rules.
+  if (Number(src.settingsVersion || 0) < SETTINGS_VERSION) {
+    merged.categories = { ...FILTER_ONLY_POLITICS_NEGATIVE.categories };
+    merged.fastBlockSponsored = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockSponsored;
+    merged.fastBlockLabeledAI = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockLabeledAI;
+    merged.fastBlockRecommended = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockRecommended;
+    merged.blockUnfollowedPosts = FILTER_ONLY_POLITICS_NEGATIVE.blockUnfollowedPosts;
+    merged.fastBlockRoPolitics = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockRoPolitics;
+    merged.dedupePosts = FILTER_ONLY_POLITICS_NEGATIVE.dedupePosts;
+    // The shield made the whole feed blank while the slow local model was queued.
+    merged.blurWhileScanning = FILTER_ONLY_POLITICS_NEGATIVE.blurWhileScanning;
+    // Text-only themes (politics / negativity / incitement): sending images to a
+    // 4 GB local model makes each verdict take ~1 minute instead of ~10 seconds.
+    merged.visionEnabled = FILTER_ONLY_POLITICS_NEGATIVE.visionEnabled;
+    // Hide filtered posts in place instead of showing a banner (no reordering).
+    merged.displayMode = FILTER_ONLY_POLITICS_NEGATIVE.displayMode;
+  }
+
+  return merged;
 }
 
 export async function getSettings() {
