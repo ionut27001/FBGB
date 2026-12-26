@@ -99,6 +99,7 @@
   // then reveal the whole approved batch at once (filtered ones stay hidden).
   const MAX_NEW_PER_SCAN = 10;
   const BATCH_MAX_WAIT_MS = 15000;
+  const BATCH_MAX_WAIT_VISION_MS = 30000;
   let activeBatch = null;
 
   let scanTimer = null;
@@ -588,6 +589,7 @@
     sponsored: 'Regulă: Sponsorizat / CTA comercial',
     'ai-label': 'Regulă: Etichetă Facebook Conținut AI',
     'fake-see-more': 'Regulă: Link fals „Vezi mai mult”',
+    'pharma-scam': 'Regulă: Produs-minune / pharma fake news',
     'suggestion-widget': 'Regulă: Widget sugestii Facebook',
     recommended: 'Regulă: Postare recomandată',
     unfollowed: 'Regulă: Pagină/grup neurmărit',
@@ -1479,9 +1481,12 @@
 
   function ensureBatchElement(el) {
     if (!activeBatch) {
+      const maxWait = currentSettings.visionEnabled
+        ? BATCH_MAX_WAIT_VISION_MS
+        : BATCH_MAX_WAIT_MS;
       activeBatch = { elements: new Set(), timer: null };
-      activeBatch.timer = setTimeout(() => flushBatch('timeout'), BATCH_MAX_WAIT_MS);
-      diag('batch_start', { maxWaitMs: BATCH_MAX_WAIT_MS });
+      activeBatch.timer = setTimeout(() => flushBatch('timeout'), maxWait);
+      diag('batch_start', { maxWaitMs: maxWait, vision: Boolean(currentSettings.visionEnabled) });
     }
     activeBatch.elements.add(el);
   }
@@ -1613,9 +1618,10 @@
 
     // Safety net: if a single request is unusually slow, reveal it rather than
     // leaving the card covered forever (the batch timer still flushes the rest).
+    const guardMs = currentSettings.visionEnabled ? 45000 : 30000;
     const shieldGuard = setTimeout(() => {
       if (elementState.get(el) === state && state.analyzing) unshieldElement(el);
-    }, 30000);
+    }, guardMs);
 
     const priority = options.priority || (options.bypassCache ? 'high' : (visibleElements.has(el) ? 'high' : 'normal'));
     const res = await sendMessage({
@@ -1665,6 +1671,7 @@
           source: state.source || (res?.source || ''),
           shouldFilter: verdict ? verdict.shouldFilter : null,
           categories: verdict ? verdict.matchedCategories.map((c) => c.id) : [],
+          images: Array.isArray(post.imageUrls) ? post.imageUrls.length : 0,
           latencyMs: state.latencyMs || 0,
           error: state.error || ''
         }

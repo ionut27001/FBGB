@@ -9,10 +9,9 @@ Implicit (profilul principal) sunt active aceste teme:
 - **Sentimente negative** — rage-bait, panică/clickbait senzaționalist (ex. „VINE URGIA!”), scandal, spam emoțional
 - **Instigare la ură** — rasism, xenofobie, hărțuire, insulte, incitare la violență
 - **Conținut generat cu AI** — texte tipic AI/ChatGPT, povești inventate emotive, imagini AI slop (plus eticheta nativă „Conținut AI” a Facebook, instant)
-- **Vânzări & Reclame** — postări sponsorizate (instant, fără AI), servicii comerciale / clinici, butoane CTA, linkuri afiliate
-- **Escrocherii & Leacuri false** — pharma fake news, „leacuri miraculoase”, suplimente dubioase, scheme financiare, pseudo-știință
+- **Escrocherii & Leacuri false** — pharma fake news, „leacuri miraculoase”, suplimente/emulgel „minune”, scheme financiare, pseudo-știință. Reclamele de acest tip sunt prinse **instant** printr-un filtru rapid dedicat (produs-minune + preț/„Sponsorizat”), iar postările organice sunt evaluate de AI.
 
-Rămân **dezactivate implicit** (pot fi pornite din Setări): **Pagini & Grupuri recomandate** și **Clickbait & Manipulare emoțională**.
+**Vânzările/reclamele obișnuite NU sunt blocate** (miere, mobilă, haine, decorațiuni, „Sponsorizat” normal) — categoria *Vânzări & Reclame* este oprită implicit. Rămân dezactivate implicit și **Pagini & Grupuri recomandate** și **Clickbait & Manipulare emoțională** (pot fi pornite din Setări).
 
 ## Funcționalități
 - **Popup rapid** cu switch ON/OFF, toggles pe fiecare categorie, selector mod afișare (`Banner` / `Ascunde` / `Blur`), status live Ollama și contoare.
@@ -20,6 +19,7 @@ Rămân **dezactivate implicit** (pot fi pornite din Setări): **Pagini & Grupur
   - Istoric complet al postărilor filtrate (căutare, filtrare pe categorie, sortare, link direct spre postare, buton „Permite autorul” / „Blochează pagina”, export JSON).
   - Configurare model AI, preseturi pentru 4 GB VRAM, toggle analiză imagini (Vision), slider sensibilitate, filtre rapide, cuvinte-cheie, pagini blocate și whitelist autori.
   - **Test Live AI (Playground)** pentru testarea clasificării pe orice text.
+- **Analiză imagini (Vision)**: activă implicit — pentru modelele cu vedere (ex. `gemma3:4b`) se trimite prima imagine sau cadrul video (`poster`) al postării, redimensionat la 512px; se aplică doar dacă modelul suportă Vision (cu `qwen2.5:3b` se sare peste imagini). Host permission `*.fbcdn.net` este necesară pentru descărcarea imaginilor din service worker.
 - **Feed stabil, fără reordonare**: postările nu sunt niciodată mutate/reordonate; cele care trebuie scoase sunt doar ascunse pe loc (`display:none`), iar restul rămân în ordinea lor. Când Facebook re-randează/inserează din nou o postare, verdictul se aplică instant din cache (fără flash și fără un nou apel AI).
 - **Încărcare în loturi („load more before showing”)**: postările noi sunt acoperite cu un placeholder discret (fără etichete FBGB), analizate în loturi de până la 10 (inclusiv un ecran în avans față de viewport), iar cele aprobate sunt afișate împreună abia după ce lotul e analizat; cele respinse rămân ascunse. Plasa de siguranță afișează lotul după max. 15s chiar dacă modelul e lent.
 - **Fără etichete FBGB pe feed**: implicit nu se afișează nici „✓ FBGB · Curat”, nici „FBGB · analizează…”, nici bannerul — doar conținutul filtrat. (Se pot reactiva din Setări: „Indicator Analizează” / „Verdict badge”.)
@@ -37,8 +37,8 @@ Variabile de mediu recomandate (setate persistent în Windows User Environment):
 - `OLLAMA_KV_CACHE_TYPE=q8_0`
 
 Modele descărcate / recomandate pentru 4 GB VRAM:
-- **`qwen2.5:3b`** (~1.9 GB VRAM — implicit, foarte rapid pe text RO/EN)
-- **`gemma3:4b`** (~3.3 GB VRAM — multimodal Vision; pe 4 GB e lent cu imagini, așa că **Vision e dezactivat implicit**)
+- **`qwen2.5:3b`** (~1.9 GB VRAM — foarte rapid pe text RO/EN; fără Vision)
+- **`gemma3:4b`** (~3.3 GB VRAM — multimodal Vision: analizează și imaginea / cadrul video al postării; recomandat când vrei prinse reclamele „pharma” și AI slop vizual)
 
 ### Pornire automată la logon (Windows)
 

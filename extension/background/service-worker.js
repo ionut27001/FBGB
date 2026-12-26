@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGE_TYPES } from '../shared/constants.js';
+import { LIMITS, MESSAGE_TYPES, modelSupportsVision } from '../shared/constants.js';
 import {
   addBlockedAuthor,
   addFilteredPost,
@@ -381,7 +381,10 @@ async function handleAnalyzePost(payload) {
   }
 
   // 2. Cache check (skipped when user explicitly clicks Re-analizează)
-  const effectiveVision = settings.provider === 'deepseek' ? false : Boolean(settings.visionEnabled);
+  const effectiveVision =
+    settings.provider !== 'deepseek' &&
+    Boolean(settings.visionEnabled) &&
+    modelSupportsVision(settings.model);
   const cached = bypassCache ? null : await getCachedAnalysis(post.hash);
   if (
     cached &&
@@ -433,6 +436,7 @@ async function handleAnalyzePost(payload) {
     if (
       latestSettings.provider !== 'deepseek' &&
       latestSettings.visionEnabled &&
+      modelSupportsVision(latestSettings.model) &&
       Array.isArray(post.imageUrls) &&
       post.imageUrls.length > 0
     ) {
@@ -454,9 +458,10 @@ async function handleAnalyzePost(payload) {
       errorCode: null
     };
 
-    const cachedVision = latestSettings.provider === 'deepseek'
-      ? false
-      : Boolean(latestSettings.visionEnabled);
+    const cachedVision =
+      latestSettings.provider !== 'deepseek' &&
+      Boolean(latestSettings.visionEnabled) &&
+      modelSupportsVision(latestSettings.model);
     await setCachedAnalysis(post.hash, {
       scores: llmRes.scores,
       reason: llmRes.reason,

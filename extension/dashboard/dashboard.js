@@ -756,7 +756,7 @@ dedupePostsToggle.addEventListener('change', () => {
 applyPoliticsProfileBtn.addEventListener('click', async () => {
   await savePartialSettings(SETTINGS_PROFILES.politics_negative_ai_scam);
   hydrateSettingsForm();
-  showSaveToast('Profil „Politică + Negativ + Instigare + Escrocherii/AI/Reclame” aplicat!');
+  showSaveToast('Profil „Politică + Negativ + Instigare + AI + Escrocherii” aplicat!');
 });
 
 applySeniorProfileBtn.addEventListener('click', async () => {

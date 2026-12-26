@@ -841,6 +841,19 @@
       }
     }
 
+    // Video posts/reels/ads: use the poster frame so Vision can still analyze them.
+    const videos = postRoot.querySelectorAll('video');
+    for (const video of videos) {
+      if (isInsideNestedArticleOrComments(video, postRoot)) continue;
+      const poster = video.getAttribute('poster') || '';
+      if (!poster || poster.startsWith('data:')) continue;
+      if (poster.includes('/rsrc.php/') || poster.includes('static.xx.fbcdn')) continue;
+      if (!seenUrls.has(poster)) {
+        seenUrls.add(poster);
+        if (imageUrls.length < 2) imageUrls.push(poster);
+      }
+    }
+
     return { imageAlts, imageUrls };
   }
 

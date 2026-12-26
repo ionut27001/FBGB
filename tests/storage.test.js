@@ -5,6 +5,7 @@ import { mergeSettings } from '../extension/shared/storage.js';
 import {
   DEFAULT_SETTINGS,
   FILTER_PRESET,
+  modelSupportsVision,
   SETTINGS_VERSION
 } from '../extension/shared/constants.js';
 
@@ -45,7 +46,7 @@ test('mergeSettings migrates legacy installs to the main filter preset', () => {
 
   assert.equal(migrated.settingsVersion, SETTINGS_VERSION);
   assert.deepEqual(migrated.categories, FILTER_PRESET.categories);
-  assert.equal(migrated.fastBlockSponsored, true);
+  assert.equal(migrated.fastBlockSponsored, false);
   assert.equal(migrated.fastBlockLabeledAI, true);
   assert.equal(migrated.fastBlockRecommended, false);
   assert.equal(migrated.blockUnfollowedPosts, false);
@@ -60,8 +61,8 @@ test('mergeSettings migrates legacy installs to the main filter preset', () => {
   assert.equal(migrated.model, 'gemma3:4b');
   assert.equal(migrated.apiKey, 'sk-test');
   assert.equal(migrated.threshold, 0.65);
-  // vision is turned off for the three text-only themes (local 4 GB model is far too slow with images)
-  assert.equal(migrated.visionEnabled, false);
+  // vision is on: images/video posters are analyzed when the model supports it
+  assert.equal(migrated.visionEnabled, true);
   assert.equal(migrated.displayMode, 'hide');
   assert.equal(migrated.autoHideOnFacebook, true);
   assert.deepEqual(migrated.blockedKeywords, ['crypto']);
@@ -90,7 +91,7 @@ test('mergeSettings keeps explicit choices made after migration', () => {
 test('fresh installs default to the main filter preset', () => {
   const fresh = mergeSettings(undefined);
   assert.deepEqual(fresh.categories, FILTER_PRESET.categories);
-  assert.equal(fresh.fastBlockSponsored, true);
+  assert.equal(fresh.fastBlockSponsored, false);
   assert.equal(fresh.fastBlockLabeledAI, true);
   assert.equal(fresh.dedupePosts, false);
   assert.equal(fresh.blurWhileScanning, true);
@@ -98,4 +99,12 @@ test('fresh installs default to the main filter preset', () => {
   assert.equal(fresh.showVerdictBadge, false);
   assert.equal(fresh.autoHideOnFacebook, true);
   assert.equal(fresh.fastBlockRoPolitics, true);
+});
+
+test('modelSupportsVision only enables image analysis for vision-capable models', () => {
+  assert.equal(modelSupportsVision('gemma3:4b'), true);
+  assert.equal(modelSupportsVision('qwen2.5vl:3b'), true);
+  assert.equal(modelSupportsVision('llava:7b'), true);
+  assert.equal(modelSupportsVision('qwen2.5:3b'), false);
+  assert.equal(modelSupportsVision('llama3.2:3b'), false);
 });

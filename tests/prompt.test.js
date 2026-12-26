@@ -287,17 +287,17 @@ test('CLASSIFICATION_SCHEMA and SETTINGS_PROFILES.calm_senior include all 8 cate
     ['scams_pseudoscience', 'clickbait_manipulation']
   );
 
-  // Defaults: politics, negative sentiment, incitement, AI, ads and scam/pharma
-  // content are filtered; generic recommendations and clickbait stay off.
+  // Defaults: politics, negative sentiment, incitement, AI and scam/pharma content
+  // are filtered; normal sales/ads, generic recommendations and clickbait stay off.
   assert.equal(DEFAULT_SETTINGS.categories.hate, true);
   assert.equal(DEFAULT_SETTINGS.categories.negativity, true);
   assert.equal(DEFAULT_SETTINGS.categories.politics, true);
   assert.equal(DEFAULT_SETTINGS.categories.ai_slop, true);
-  assert.equal(DEFAULT_SETTINGS.categories.sales, true);
+  assert.equal(DEFAULT_SETTINGS.categories.sales, false);
   assert.equal(DEFAULT_SETTINGS.categories.recommended, false);
   assert.equal(DEFAULT_SETTINGS.categories.scams_pseudoscience, true);
   assert.equal(DEFAULT_SETTINGS.categories.clickbait_manipulation, false);
-  assert.equal(DEFAULT_SETTINGS.fastBlockSponsored, true);
+  assert.equal(DEFAULT_SETTINGS.fastBlockSponsored, false);
   assert.equal(DEFAULT_SETTINGS.fastBlockLabeledAI, true);
   assert.equal(DEFAULT_SETTINGS.fastBlockRecommended, false);
   assert.equal(DEFAULT_SETTINGS.autoHideOnFacebook, true);
@@ -385,4 +385,46 @@ test('checkFastPath matches Facebook profile URLs, profile IDs, and page slugs i
     settings
   );
   assert.equal(otherProfile.handled, false);
+});
+
+test('checkFastPath blocks pharma fake-news ads but lets normal sales through', () => {
+  const settings = { ...DEFAULT_SETTINGS };
+
+  // VariCool / Calmare-style sponsored "miracle" product (emulgel + price + Sponsorizat)
+  const variCool = {
+    author: 'Sanatate din Natura',
+    text: 'Black Friday la Calmare: 2 cutii VariCool Emulgel 300 ml la 109,90 lei în loc de 200 lei... Vezi mai mult',
+    linkPreview: 'CALMARE.RO 2 cutii VariCool 300 ml – 109,90 lei. Plătești la livrare',
+    isSponsored: true,
+    hasCommercialCTA: true
+  };
+  const scam = checkFastPath(variCool, settings);
+  assert.equal(scam.handled, true);
+  assert.equal(scam.shouldFilter, true);
+  assert.equal(scam.source, 'pharma-scam');
+  assert.equal(scam.matchedCategories[0].id, 'scams_pseudoscience');
+  assert.equal(scam.scores.scams_pseudoscience, 1);
+
+  // Plain sales/ads must NOT be blocked by the fast path (sales category is off).
+  const honey = {
+    author: 'Honey-Land.net',
+    text: 'CANTITATE MARE! Miere naturală direct de la producător, comandă acum.',
+    isSponsored: true,
+    hasCommercialCTA: true
+  };
+  assert.equal(checkFastPath(honey, settings).handled, false);
+
+  const homeDecor = {
+    author: 'La Mia Casa',
+    text: 'Colecție nouă de decorațiuni, 20% reducere, livrare gratuită',
+    isSponsored: true
+  };
+  assert.equal(checkFastPath(homeDecor, settings).handled, false);
+
+  // Organic "miracle cure" post without price/ad signals is left for the AI.
+  const organic = {
+    author: 'Sanatate din Natura',
+    text: 'Vindecă artrita în 3 zile cu acest leac minune'
+  };
+  assert.equal(checkFastPath(organic, settings).handled, false);
 });

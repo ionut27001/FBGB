@@ -124,24 +124,32 @@ export const MODEL_PRESETS = [
   }
 ];
 
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 5;
 
-// Default filter set for this install: politics, negative sentiment,
-// incitement/hate, AI-generated content, sales/ads (instant for "Sponsorizat")
-// and fake cures / pharma scams ("leacuri false", pseudo-știință).
-// Recommended widgets and generic clickbait stay OFF.
+// Whether a model can accept images (Ollama/OpenAI-compatible vision models).
+export function modelSupportsVision(model) {
+  const m = String(model || '').toLowerCase();
+  return /(gemma3|gemma-3|qwen.*vl|vision|llava|minicpm-v|moondream|pixtral|internvl|phi-?3.*vision|llama.*vision)/i.test(m);
+}
+
+// Default filter set: politics, negative sentiment, incitement/hate, AI-generated
+// content, and scammy health/fake-cure posts (pharma fake news). Normal sales /
+// ads are NOT blocked — only the scammy ones (see detectPharmaScam fast path and
+// the scams_pseudoscience AI category). Recommended widgets and generic clickbait
+// stay OFF. Vision is ON: images/video posters are analyzed too (when the model
+// supports vision — e.g. gemma3:4b).
 export const FILTER_PRESET = {
   categories: {
     hate: true,
     negativity: true,
     politics: true,
     ai_slop: true,
-    sales: true,
+    sales: false,
     recommended: false,
     scams_pseudoscience: true,
     clickbait_manipulation: false
   },
-  fastBlockSponsored: true,
+  fastBlockSponsored: false,
   fastBlockLabeledAI: true,
   fastBlockRecommended: false,
   blockUnfollowedPosts: false,
@@ -149,7 +157,7 @@ export const FILTER_PRESET = {
   dedupePosts: false,
   // Cover pending posts, analyze a batch, then reveal them already filtered.
   blurWhileScanning: true,
-  visionEnabled: false,
+  visionEnabled: true,
   // Filtered posts are hidden, not turned into banners, and nothing is reordered.
   displayMode: 'hide',
   // No FBGB labels on the feed (neither "✓ Curat" nor "analizează...").
@@ -164,14 +172,14 @@ export const DEFAULT_SETTINGS = {
   endpoint: 'http://localhost:11434',
   apiKey: '',
   model: 'qwen2.5:3b',
-  visionEnabled: false,
+  visionEnabled: true,
   threshold: 0.65,
   displayMode: 'hide', // 'collapse' | 'hide' | 'blur'
   showScanningBadge: false,
   blurWhileScanning: true,
   autoHideOnFacebook: true,
   showVerdictBadge: false,
-  fastBlockSponsored: true,
+  fastBlockSponsored: false,
   allowPersonalSales: true,
   fastBlockLabeledAI: true,
   fastBlockRecommended: false,
@@ -183,7 +191,7 @@ export const DEFAULT_SETTINGS = {
     negativity: true,
     politics: true,
     ai_slop: true,
-    sales: true,
+    sales: false,
     recommended: false,
     scams_pseudoscience: true,
     clickbait_manipulation: false
