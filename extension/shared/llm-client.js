@@ -146,12 +146,12 @@ async function callOllamaChat({ post, settings, imageBase64List, signal, include
     model: settings.model,
     stream: false,
     format: CLASSIFICATION_SCHEMA,
-    keep_alive: '10m',
+    keep_alive: '24h',
     options: {
       temperature: 0.1,
       repeat_penalty: 1.18,
-      num_ctx: 2048,
-      num_predict: 180
+      num_ctx: 4096,
+      num_predict: 220
     },
     messages
   };

@@ -53,7 +53,9 @@ test('classifyWithLLM sends optimized Ollama /api/chat payload with optional ima
     assert.equal(capturedUrl, 'http://localhost:11434/api/chat');
     assert.equal(capturedBody.model, 'gemma3:4b');
     assert.equal(capturedBody.think, false);
-    assert.equal(capturedBody.options.num_ctx, 2048);
+    assert.equal(capturedBody.options.num_ctx, 4096);
+    assert.equal(capturedBody.options.num_predict, 220);
+    assert.equal(capturedBody.keep_alive, '24h');
     assert.deepEqual(capturedBody.messages[1].images, ['AAAA']);
     assert.equal(res.scores.ai_slop, 0.88);
     assert.equal(res.reason, 'Imagine și text tipic generate cu AI.');

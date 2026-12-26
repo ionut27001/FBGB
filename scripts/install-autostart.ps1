@@ -30,14 +30,16 @@ $envVars = @{
   'OLLAMA_ORIGINS' = '*'
   'OLLAMA_FLASH_ATTENTION' = '1'
   'OLLAMA_KV_CACHE_TYPE' = 'q8_0'
-  'OLLAMA_KEEP_ALIVE' = '15m'
+  'OLLAMA_KEEP_ALIVE' = '24h'
+  'OLLAMA_NUM_PARALLEL' = '4'
+  'OLLAMA_MAX_QUEUE' = '64'
 }
 
 foreach ($entry in $envVars.GetEnumerator()) {
   [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'User')
   Set-Item -Path "Env:$($entry.Key)" -Value $entry.Value
 }
-Write-Output 'User environment variables updated (OLLAMA_ORIGINS, OLLAMA_FLASH_ATTENTION, OLLAMA_KV_CACHE_TYPE, OLLAMA_KEEP_ALIVE).'
+Write-Output 'User environment variables updated (OLLAMA_ORIGINS, OLLAMA_FLASH_ATTENTION, OLLAMA_KV_CACHE_TYPE, OLLAMA_KEEP_ALIVE, OLLAMA_NUM_PARALLEL, OLLAMA_MAX_QUEUE).'
 
 $taskRegistered = $false
 try {

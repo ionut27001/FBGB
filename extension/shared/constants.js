@@ -278,6 +278,8 @@ export const LIMITS = {
   CACHE_TTL_MS: 24 * 60 * 60 * 1000,
   LLM_TIMEOUT_MS: 90000,
   IMAGE_FETCH_TIMEOUT_MS: 4000,
-  IMAGE_MAX_SIDE: 512,
+  // gemma3:4b's vision encoder works at ~896px, so keep the detail (ad text,
+  // product labels, prices) instead of downscaling to 512. Tokens stay the same.
+  IMAGE_MAX_SIDE: 896,
   QUEUE_MAX_SIZE: 80
 };

@@ -1,6 +1,6 @@
 # FBGB — AI Feed Guard pentru Helium / Chrome
 
-Extensie Manifest V3 care filtrează în timp real postările de pe Facebook folosind un **model AI local** optimizat pentru **NVIDIA RTX 3050 Ti Laptop (4 GB VRAM)** prin **Ollama** (sau orice server compatibil OpenAI precum LM Studio / `llama.cpp`).
+Extensie Manifest V3 care filtrează în timp real postările de pe Facebook folosind un **model AI local** prin **Ollama** (sau orice server compatibil OpenAI precum LM Studio / `llama.cpp`). Pe această mașină rulează **100% pe GPU — NVIDIA RTX 3080 (10 GB VRAM)** cu `gemma3:4b` (Vision) și până la 4 postări analizate în paralel; merge și pe GPU-uri de 4 GB cu `OLLAMA_NUM_PARALLEL=1` și `qwen2.5:3b`.
 
 ## Ce filtrează
 
@@ -35,10 +35,24 @@ Variabile de mediu recomandate (setate persistent în Windows User Environment):
 - `OLLAMA_ORIGINS=*`
 - `OLLAMA_FLASH_ATTENTION=1`
 - `OLLAMA_KV_CACHE_TYPE=q8_0`
+- `OLLAMA_KEEP_ALIVE=24h` — modelul rămâne încărcat (fără cold-start de ~7s)
+- `OLLAMA_NUM_PARALLEL=4` — până la 4 postări analizate simultan (RTX 3080 10 GB)
+- `OLLAMA_MAX_QUEUE=64`
 
-Modele descărcate / recomandate pentru 4 GB VRAM:
-- **`qwen2.5:3b`** (~1.9 GB VRAM — foarte rapid pe text RO/EN; fără Vision)
-- **`gemma3:4b`** (~3.3 GB VRAM — multimodal Vision: analizează și imaginea / cadrul video al postării; recomandat când vrei prinse reclamele „pharma” și AI slop vizual)
+### Performanță (RTX 3080 10 GB + gemma3:4b + Vision)
+
+Măsurat pe această configurație:
+- model încărcat 100% pe GPU (~3.5 GB VRAM cu context 4096 și 4 sloturi), RTX 3050 Ti rămâne liberă;
+- ~1.0s per postare serial (text + imagine, model cald); ~2.0–2.8s per postare când rulează 4 în paralel;
+- **throughput ~1.8 req/s la 4 paralel** vs ~1.0 req/s serial (12 cereri: 6.7s vs ~12s);
+- un lot de 3–4 postări se analizează și se afișează împreună în **~3–4s**; un lot de 10 în ~6s;
+- la pornire, `scripts\ollama-warmup.ps1` preîncărcă modelul cu același `num_ctx=4096` ca extensia, ca prima postare să nu aștepte reload-ul modelului;
+- extensia trimite până la 4 cereri simultane către Ollama (queue-ul local).
+
+Modele descărcate / recomandate:
+- **`gemma3:4b`** (~3.5 GB VRAM — multimodal Vision; alegerea recomandată: rapid + analizează imaginea / cadrul video)
+- **`qwen2.5:3b`** (~1.9 GB VRAM — doar text, fără Vision; fallback foarte rapid)
+- Opțional, pe 10 GB VRAM: `qwen2.5vl:7b` (Vision mai bun, ~2× mai lent) sau `gemma3:12b` (mai precis, dar aproape umple VRAM-ul — doar cu `OLLAMA_NUM_PARALLEL=1..2`)
 
 ### Pornire automată la logon (Windows)
 

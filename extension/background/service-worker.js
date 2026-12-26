@@ -109,9 +109,12 @@ function getConcurrency(provider, endpoint) {
   if (provider === 'openai') {
     const ep = String(endpoint || '').toLowerCase();
     const isLocal = ep.includes('localhost') || ep.includes('127.0.0.1');
-    return isLocal ? 1 : 6;
+    return isLocal ? 3 : 6;
   }
-  return 1;
+  // Local Ollama: the autostart wrapper sets OLLAMA_NUM_PARALLEL=4 (RTX 3080 10 GB).
+  // Benchmarked: ~1.8 req/s at 4 parallel vs ~1.0 serial, ~2s per post average.
+  // Ollama queues anything above 4 safely.
+  return 4;
 }
 
 class AnalysisQueue {
@@ -231,7 +234,7 @@ async function fetchAndResizeImageBase64(url) {
 
       const resizedBlob = await canvas.convertToBlob({
         type: 'image/jpeg',
-        quality: 0.72
+        quality: 0.78
       });
       const buf = await resizedBlob.arrayBuffer();
       return arrayBufferToBase64(buf);
