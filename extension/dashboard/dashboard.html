@@ -147,10 +147,25 @@
             <div class="toggle-row">
               <div>
                 <strong>Analiză imagini (Multimodal / Vision)</strong>
-                <p class="help-text">Trimite și poza principală (redimensionată la 512px). Necesită un model cu Vision (ex. <code>gemma3:4b</code> sau <code>qwen2.5vl:3b</code>).</p>
+                <p class="help-text">Trimite și poza principală (sau cadrul video) — redimensionată la 896px pe dock, 512px pe laptop. Necesită un model cu Vision (ex. <code>gemma3:4b</code>).</p>
               </div>
               <label class="switch">
                 <input type="checkbox" id="visionToggle" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <strong>Detectare automată hardware (dock RTX 3080 vs laptop RTX 3050 Ti)</strong>
+                <p class="help-text">
+                  Cu dock-ul conectat (RTX 3080, 10 GB): <code>gemma3:4b</code> + Vision + 4 cereri paralele + loturi de 4.
+                  Fără dock (doar RTX 3050 Ti, 4 GB): trece automat pe <code>qwen2.5:3b</code> text-only + 2 paralele + loturi de 2 (Vision pe 4 GB e prea lent).
+                  Profilul vine de la <code>scripts/gpu-watch.ps1</code> (<code>127.0.0.1:17422/gpu</code>); dacă nu răspunde, se folosesc setările de mai sus. Dezactivează pentru control manual.
+                </p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="autoHardwareToggle" />
                 <span class="slider"></span>
               </label>
             </div>

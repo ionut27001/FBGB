@@ -43,6 +43,7 @@ const connResultMsg = document.getElementById('connResultMsg');
 const modelSelect = document.getElementById('modelSelect');
 const customModelInput = document.getElementById('customModelInput');
 const visionToggle = document.getElementById('visionToggle');
+const autoHardwareToggle = document.getElementById('autoHardwareToggle');
 const presetsList = document.getElementById('presetsList');
 const settingsCategories = document.getElementById('settingsCategories');
 const thresholdSlider = document.getElementById('thresholdSlider');
@@ -622,6 +623,8 @@ function hydrateSettingsForm() {
     ? 'flex'
     : 'none';
   visionToggle.checked = Boolean(currentSettings.visionEnabled);
+  if (autoHardwareToggle) autoHardwareToggle.checked = currentSettings.autoHardware !== false;
+  syncAutoHardwareUi();
   thresholdSlider.value = String(currentSettings.threshold ?? 0.65);
   thresholdValue.textContent = `${Math.round((currentSettings.threshold ?? 0.65) * 100)}%`;
   displayModeSelect.value = currentSettings.displayMode || 'collapse';
@@ -643,6 +646,23 @@ function hydrateSettingsForm() {
   renderKeywordsTags();
   renderBlockedAuthorsTags();
   renderWhitelistTags();
+}
+
+// Auto hardware mode overrides the model/vision at runtime (dock vs laptop), so
+// grey them out in the form until the user turns auto-detection off.
+function syncAutoHardwareUi() {
+  const auto = Boolean(autoHardwareToggle && autoHardwareToggle.checked);
+  if (!autoHardwareToggle) return;
+  visionToggle.disabled = auto;
+  if (modelSelect) modelSelect.disabled = auto;
+  if (customModelInput) customModelInput.disabled = auto;
+}
+
+if (autoHardwareToggle) {
+  autoHardwareToggle.addEventListener('change', () => {
+    syncAutoHardwareUi();
+    persistSettingsFromForm().catch(() => {});
+  });
 }
 
 async function savePartialSettings(partial) {
@@ -670,6 +690,7 @@ async function persistSettingsFromForm() {
     apiKey: apiKeyInput.value.trim(),
     model,
     visionEnabled: visionToggle.checked,
+    autoHardware: autoHardwareToggle ? autoHardwareToggle.checked : (currentSettings.autoHardware !== false),
     threshold: Number(thresholdSlider.value),
     displayMode: displayModeSelect.value,
     fastBlockSponsored: fastSponsoredToggle.checked,

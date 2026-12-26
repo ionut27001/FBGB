@@ -20,6 +20,9 @@ import {
 } from '../shared/storage.js';
 import { checkFastPath, evaluateVerdict } from '../shared/prompt.js';
 import { classifyWithLLM, testConnectionAndListModels } from '../shared/llm-client.js';
+import { fetchHardwareProfile, runtimeFromHardware } from '../shared/hardware.js';
+
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const SENSITIVE_LOG_KEY_RE = /api[-_]?key|authorization|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer|secret/i;
 
@@ -104,16 +107,18 @@ let lastConnectionState = {
   errorCode: null
 };
 
-function getConcurrency(provider, endpoint) {
+function getConcurrency(provider, endpoint, runtimeConcurrency) {
+  // Hardware profile (dock vs laptop vs CPU) decides how many local requests run
+  // at the same time; Ollama's OLLAMA_NUM_PARALLEL is set to the same number.
+  if (Number.isFinite(Number(runtimeConcurrency)) && Number(runtimeConcurrency) > 0) {
+    return Number(runtimeConcurrency);
+  }
   if (provider === 'deepseek') return 6;
   if (provider === 'openai') {
     const ep = String(endpoint || '').toLowerCase();
     const isLocal = ep.includes('localhost') || ep.includes('127.0.0.1');
     return isLocal ? 3 : 6;
   }
-  // Local Ollama: the autostart wrapper sets OLLAMA_NUM_PARALLEL=4 (RTX 3080 10 GB).
-  // Benchmarked: ~1.8 req/s at 4 parallel vs ~1.0 serial, ~2s per post average.
-  // Ollama queues anything above 4 safely.
   return 4;
 }
 
@@ -207,11 +212,12 @@ function arrayBufferToBase64(buffer) {
   return btoa(binary);
 }
 
-async function fetchAndResizeImageBase64(url) {
+async function fetchAndResizeImageBase64(url, maxSideOverride) {
   if (!url || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
     return null;
   }
 
+  const maxSide = Number(maxSideOverride) > 0 ? Number(maxSideOverride) : LIMITS.IMAGE_MAX_SIDE;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LIMITS.IMAGE_FETCH_TIMEOUT_MS);
 
@@ -224,7 +230,7 @@ async function fetchAndResizeImageBase64(url) {
     const bitmap = await createImageBitmap(blob);
     try {
       const maxDim = Math.max(bitmap.width, bitmap.height);
-      const scale = maxDim > LIMITS.IMAGE_MAX_SIDE ? LIMITS.IMAGE_MAX_SIDE / maxDim : 1;
+      const scale = maxDim > maxSide ? maxSide / maxDim : 1;
       const targetW = Math.max(1, Math.round(bitmap.width * scale));
       const targetH = Math.max(1, Math.round(bitmap.height * scale));
 
@@ -281,6 +287,70 @@ async function broadcastSettingsUpdated(settings) {
   } catch {
     // Ignore tab query errors
   }
+}
+
+// ---- Hardware auto-adaptation (dock RTX 3080 vs laptop RTX 3050 Ti / CPU) ----
+let hardwareRuntime = null;
+let hardwareFetchedAt = 0;
+let hardwareLastKey = '';
+
+async function broadcastHardware(hardware) {
+  try {
+    const tabs = await chrome.tabs.query({ url: ['https://*.facebook.com/*'] });
+    for (const tab of tabs) {
+      if (tab.id != null) {
+        chrome.tabs.sendMessage(tab.id, {
+          type: MESSAGE_TYPES.HARDWARE_UPDATED,
+          hardware
+        }).catch(() => {});
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// Poll the host GPU-profile endpoint (scripts/gpu-watch.ps1) and derive the
+// runtime profile: model, vision, image size, concurrency, batch size.
+async function refreshHardware(force = false) {
+  if (!force && hardwareRuntime && Date.now() - hardwareFetchedAt < 6000) {
+    return hardwareRuntime;
+  }
+  const settings = await getSettings();
+  const hw = settings.autoHardware === false ? null : await fetchHardwareProfile();
+  const runtime = runtimeFromHardware(hw, settings);
+  const key = `${runtime.key}|${runtime.model}|${runtime.vision ? 1 : 0}|${runtime.concurrency}|${runtime.batch}`;
+  const changed = key !== hardwareLastKey;
+  hardwareRuntime = runtime;
+  hardwareFetchedAt = Date.now();
+  if (changed) {
+    hardwareLastKey = key;
+    logExtensionError({
+      level: 'info',
+      source: 'service-worker',
+      event: 'hardware_profile',
+      profile: runtime.key,
+      model: runtime.model,
+      vision: Boolean(runtime.vision),
+      concurrency: runtime.concurrency,
+      batch: runtime.batch,
+      vramMB: runtime.vramMB || 0,
+      gpus: (runtime.gpus || []).map((g) => `${g.name} ${g.vramMB}MB`).join('; ')
+    });
+    await broadcastHardware(runtime);
+  }
+  return runtime;
+}
+
+function effectiveSettingsFor(baseSettings, runtime) {
+  if (!runtime || runtime.key === 'manual') return baseSettings;
+  return {
+    ...baseSettings,
+    model: runtime.model,
+    visionEnabled: Boolean(runtime.vision),
+    numCtx: runtime.ctx,
+    imageMaxSide: runtime.imageSide
+  };
 }
 
 async function injectIntoFacebookTabs(targetTabId = null) {
@@ -349,8 +419,8 @@ async function handleAnalyzePost(payload) {
     return { ok: false, error: 'Postare invalidă.' };
   }
 
-  const settings = await getSettings();
-  if (!settings.enabled) {
+  const baseSettings = await getSettings();
+  if (!baseSettings.enabled) {
     return {
       ok: true,
       shouldFilter: false,
@@ -369,6 +439,11 @@ async function handleAnalyzePost(payload) {
       reason: 'Extensia este dezactivată.'
     };
   }
+
+  // Hardware profile: dock RTX 3080 -> gemma3:4b + Vision + 4 parallel;
+  // laptop RTX 3050 Ti -> qwen2.5:3b text-only + 2 parallel; no watcher -> manual.
+  const runtime = await refreshHardware();
+  const settings = effectiveSettingsFor(baseSettings, runtime);
 
   // 1. Fast path (whitelist, blocked keywords, sponsored)
   const fast = checkFastPath(post, settings);
@@ -411,11 +486,11 @@ async function handleAnalyzePost(payload) {
     };
   }
 
-  // 3. Queue execution (sequential 1 for local RTX 3050 Ti, parallel ×4 for cloud APIs)
-  const concurrency = getConcurrency(settings.provider, settings.endpoint);
+  // 3. Queue execution (profile decides local parallelism: 4 / 2 / 1)
+  const concurrency = getConcurrency(settings.provider, settings.endpoint, runtime.concurrency);
   const result = await analysisQueue.enqueue(post.hash, priority, async () => {
-    const latestSettings = await getSettings();
-    if (!latestSettings.enabled) {
+    const liveSettings = await getSettings();
+    if (!liveSettings.enabled) {
       return {
         ok: true,
         shouldFilter: false,
@@ -435,23 +510,43 @@ async function handleAnalyzePost(payload) {
       };
     }
 
-    let imageBase64List = [];
-    if (
-      latestSettings.provider !== 'deepseek' &&
-      latestSettings.visionEnabled &&
-      modelSupportsVision(latestSettings.model) &&
-      Array.isArray(post.imageUrls) &&
-      post.imageUrls.length > 0
-    ) {
-      const b64 = await fetchAndResizeImageBase64(post.imageUrls[0]);
-      if (b64) imageBase64List = [b64];
-    }
+    let currentRuntime = await refreshHardware(true);
+    let useSettings = effectiveSettingsFor(liveSettings, currentRuntime);
 
-    const llmRes = await classifyWithLLM({
-      post,
-      settings: latestSettings,
-      imageBase64List
-    });
+    const runLLM = async (eff) => {
+      let imageBase64List = [];
+      if (
+        eff.provider !== 'deepseek' &&
+        eff.visionEnabled &&
+        modelSupportsVision(eff.model) &&
+        Array.isArray(post.imageUrls) &&
+        post.imageUrls.length > 0
+      ) {
+        const b64 = await fetchAndResizeImageBase64(post.imageUrls[0], eff.imageMaxSide);
+        if (b64) imageBase64List = [b64];
+      }
+      return await classifyWithLLM({ post, settings: eff, imageBase64List });
+    };
+
+    let llmRes;
+    // The dock can be plugged/unplugged at any moment: the watcher restarts
+    // Ollama and the extension switches profile. Retry a few times with growing
+    // delays so an in-flight batch survives the ~5-15s restart + model warmup.
+    const retryDelays = currentRuntime && currentRuntime.key !== 'manual' ? [2000, 5000, 8000] : [];
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        llmRes = await runLLM(useSettings);
+        break;
+      } catch (err) {
+        const waitMs = retryDelays[attempt];
+        if (waitMs == null) throw err;
+        await sleepMs(waitMs);
+        currentRuntime = await refreshHardware(true);
+        const retryBase = await getSettings();
+        if (!retryBase.enabled) throw err;
+        useSettings = effectiveSettingsFor(retryBase, currentRuntime);
+      }
+    }
 
     lastConnectionState = {
       ...lastConnectionState,
@@ -462,21 +557,21 @@ async function handleAnalyzePost(payload) {
     };
 
     const cachedVision =
-      latestSettings.provider !== 'deepseek' &&
-      Boolean(latestSettings.visionEnabled) &&
-      modelSupportsVision(latestSettings.model);
+      useSettings.provider !== 'deepseek' &&
+      Boolean(useSettings.visionEnabled) &&
+      modelSupportsVision(useSettings.model);
     await setCachedAnalysis(post.hash, {
       scores: llmRes.scores,
       reason: llmRes.reason,
-      model: latestSettings.model,
+      model: useSettings.model,
       visionEnabled: cachedVision
     });
 
-    const verdict = evaluateVerdict(llmRes.scores, latestSettings, llmRes.reason);
+    const verdict = evaluateVerdict(llmRes.scores, useSettings, llmRes.reason);
     if (verdict.shouldFilter) {
       await persistFilteredResult(post, verdict, {
         source: 'llm',
-        model: latestSettings.model,
+        model: useSettings.model,
         latencyMs: llmRes.latencyMs
       });
     } else {
@@ -487,7 +582,8 @@ async function handleAnalyzePost(payload) {
       ok: true,
       source: 'llm',
       latencyMs: llmRes.latencyMs,
-      model: latestSettings.model,
+      model: useSettings.model,
+      profile: currentRuntime ? currentRuntime.key : undefined,
       ...verdict
     };
   }, concurrency);
@@ -577,11 +673,19 @@ chrome.runtime.onInstalled.addListener(async () => {
   });
   await updateExtensionBadge();
   await injectIntoFacebookTabs();
+  await refreshHardware(true);
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   await updateExtensionBadge();
+  await refreshHardware(true);
 });
+
+// Keep the hardware profile fresh while the service worker is alive; heartbeat
+// only (the watcher restarts Ollama when the dock is plugged/unplugged).
+setInterval(() => {
+  refreshHardware(true).catch(() => {});
+}, 10000);
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const type = message?.type;
@@ -603,13 +707,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           getStats(),
           getFilteredPosts()
         ]);
+        const hardware = await refreshHardware();
         return {
           ok: true,
           settings,
           stats,
           filteredCount: filteredPosts.length,
           queueSize: analysisQueue.size,
-          connection: lastConnectionState
+          connection: lastConnectionState,
+          hardware
         };
       }
 
@@ -617,6 +723,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const nextSettings = await saveSettings(message.settings || {});
         await updateExtensionBadge();
         await broadcastSettingsUpdated(nextSettings);
+        await refreshHardware(true);
         return { ok: true, settings: nextSettings };
       }
 

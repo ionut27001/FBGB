@@ -73,6 +73,27 @@
     whitelistedAuthors: []
   };
 
+  // Runtime hardware profile pushed by the service worker (dock RTX 3080 vs
+  // laptop RTX 3050 Ti / CPU). Controls batch size, prefetch and cover timeouts.
+  let hardwareRuntime = null;
+
+  function isVisionActive() {
+    if (hardwareRuntime && hardwareRuntime.key !== 'manual') {
+      return Boolean(hardwareRuntime.vision);
+    }
+    return Boolean(currentSettings.visionEnabled);
+  }
+
+  function currentBatchSize() {
+    const b = Number(hardwareRuntime?.batch);
+    return Number.isFinite(b) && b > 0 ? Math.min(b, 10) : MAX_NEW_PER_SCAN;
+  }
+
+  function currentPrefetch() {
+    const p = Number(hardwareRuntime?.prefetch);
+    return Number.isFinite(p) && p > 0 ? p : 1600;
+  }
+
   const trackedElements = new Set();
   const elementState = new WeakMap();
   const visibleElements = new Set();
@@ -1484,12 +1505,12 @@
 
   function ensureBatchElement(el) {
     if (!activeBatch) {
-      const maxWait = currentSettings.visionEnabled
+      const maxWait = isVisionActive()
         ? BATCH_MAX_WAIT_VISION_MS
         : BATCH_MAX_WAIT_MS;
       activeBatch = { elements: new Set(), timer: null };
       activeBatch.timer = setTimeout(() => flushBatch('timeout'), maxWait);
-      diag('batch_start', { maxWaitMs: maxWait, vision: Boolean(currentSettings.visionEnabled) });
+      diag('batch_start', { maxWaitMs: maxWait, vision: isVisionActive() });
     }
     activeBatch.elements.add(el);
   }
@@ -1621,7 +1642,7 @@
 
     // Safety net: if a single request is unusually slow, reveal it rather than
     // leaving the card covered forever (the batch timer still flushes the rest).
-    const guardMs = currentSettings.visionEnabled ? 45000 : 30000;
+    const guardMs = isVisionActive() ? 45000 : 30000;
     const shieldGuard = setTimeout(() => {
       if (elementState.get(el) === state && state.analyzing) unshieldElement(el);
     }, guardMs);
@@ -1675,6 +1696,7 @@
           shouldFilter: verdict ? verdict.shouldFilter : null,
           categories: verdict ? verdict.matchedCategories.map((c) => c.id) : [],
           images: Array.isArray(post.imageUrls) ? post.imageUrls.length : 0,
+          profile: hardwareRuntime ? hardwareRuntime.key : 'manual',
           latencyMs: state.latencyMs || 0,
           error: state.error || ''
         }
@@ -1754,10 +1776,12 @@
 
     // Prefetch a bit below the viewport too, so the next screen is already
     // analyzed and filtered by the time the user scrolls to it.
+    const prefetchPx = currentPrefetch();
     const nearViewport = ordered.filter(
-      (item) => item.inViewport || item.rank < 100000 + vh + 1600
+      (item) => item.inViewport || item.rank < 100000 + vh + prefetchPx
     );
-    const batch = nearViewport.slice(0, MAX_NEW_PER_SCAN);
+    const batchLimit = currentBatchSize();
+    const batch = nearViewport.slice(0, batchLimit);
     for (const item of batch) {
       processPostElement(item.el, {
         priority: item.inViewport ? 'high' : 'normal',
@@ -1767,13 +1791,15 @@
     if (batch.length > 0) {
       diag('batch_enqueue', {
         count: batch.length,
+        limit: batchLimit,
+        profile: hardwareRuntime ? hardwareRuntime.key : 'manual',
         near: nearViewport.length,
         unprocessed: unprocessed.length,
         active: Boolean(activeBatch)
       });
     }
 
-    if (nearViewport.length > MAX_NEW_PER_SCAN) {
+    if (nearViewport.length > batchLimit) {
       setTimeout(scheduleScan, 500);
     }
 
@@ -1924,6 +1950,15 @@
       }
       return;
     }
+    if (message?.type === MSG.HARDWARE_UPDATED) {
+      hardwareRuntime = message.hardware || null;
+      diag('hardware_client', {
+        profile: hardwareRuntime ? hardwareRuntime.key : 'manual',
+        batch: hardwareRuntime ? hardwareRuntime.batch : 4,
+        vision: isVisionActive()
+      });
+      return;
+    }
     if (message?.type === MSG.PING_CONTENT) {
       recomputeTabFilteredCount();
       sendResponse({
@@ -1976,6 +2011,9 @@
     const stateRes = await sendMessage({ type: MSG.GET_STATE });
     if (stateRes?.ok && stateRes.settings) {
       currentSettings = stateRes.settings;
+    }
+    if (stateRes?.hardware) {
+      hardwareRuntime = stateRes.hardware;
     }
     if (!isScanShieldActive()) clearAllShields();
     syncGuardRootClass(isScanShieldActive());

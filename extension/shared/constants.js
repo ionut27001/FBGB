@@ -124,7 +124,7 @@ export const MODEL_PRESETS = [
   }
 ];
 
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 
 // Whether a model can accept images (Ollama/OpenAI-compatible vision models).
 export function modelSupportsVision(model) {
@@ -158,6 +158,10 @@ export const FILTER_PRESET = {
   // Cover pending posts, analyze a batch, then reveal them already filtered.
   blurWhileScanning: true,
   visionEnabled: true,
+  // Auto-adapt to the hardware (dock RTX 3080 vs laptop RTX 3050 Ti): model,
+  // vision, batch size and parallel requests are chosen automatically from the
+  // local GPU profile endpoint. Turn off for manual control.
+  autoHardware: true,
   // Filtered posts are hidden, not turned into banners, and nothing is reordered.
   displayMode: 'hide',
   // No FBGB labels on the feed (neither "✓ Curat" nor "analizează...").
@@ -173,6 +177,7 @@ export const DEFAULT_SETTINGS = {
   apiKey: '',
   model: 'qwen2.5:3b',
   visionEnabled: true,
+  autoHardware: true,
   threshold: 0.65,
   displayMode: 'hide', // 'collapse' | 'hide' | 'blur'
   showScanningBadge: false,
@@ -250,6 +255,7 @@ export const MESSAGE_TYPES = {
   GET_STATE: 'FBGB_GET_STATE',
   UPDATE_SETTINGS: 'FBGB_UPDATE_SETTINGS',
   SETTINGS_UPDATED: 'FBGB_SETTINGS_UPDATED',
+  HARDWARE_UPDATED: 'FBGB_HARDWARE_UPDATED',
   WHITELIST_AUTHOR: 'FBGB_WHITELIST_AUTHOR',
   UNWHITELIST_AUTHOR: 'FBGB_UNWHITELIST_AUTHOR',
   BLOCK_AUTHOR: 'FBGB_BLOCK_AUTHOR',

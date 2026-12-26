@@ -59,9 +59,10 @@ export function mergeSettings(raw) {
     merged.blurWhileScanning = FILTER_PRESET.blurWhileScanning;
     merged.showScanningBadge = FILTER_PRESET.showScanningBadge;
     merged.showVerdictBadge = FILTER_PRESET.showVerdictBadge;
-    // Text-only themes (politics / negativity / incitement): sending images to a
-    // 4 GB local model makes each verdict take ~1 minute instead of ~10 seconds.
+    // Vision is on when the hardware allows it (dock RTX 3080); the extension's
+    // auto-hardware profile switches to fast text-only mode on the 4 GB laptop GPU.
     merged.visionEnabled = FILTER_PRESET.visionEnabled;
+    merged.autoHardware = FILTER_PRESET.autoHardware;
     // Hide filtered posts in place instead of showing a banner (no reordering).
     merged.displayMode = FILTER_PRESET.displayMode;
   }

@@ -150,7 +150,7 @@ async function callOllamaChat({ post, settings, imageBase64List, signal, include
     options: {
       temperature: 0.1,
       repeat_penalty: 1.18,
-      num_ctx: 4096,
+      num_ctx: Number(settings.numCtx) > 0 ? Number(settings.numCtx) : 4096,
       num_predict: 220
     },
     messages

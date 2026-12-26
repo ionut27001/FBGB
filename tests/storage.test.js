@@ -63,6 +63,7 @@ test('mergeSettings migrates legacy installs to the main filter preset', () => {
   assert.equal(migrated.threshold, 0.65);
   // vision is on: images/video posters are analyzed when the model supports it
   assert.equal(migrated.visionEnabled, true);
+  assert.equal(migrated.autoHardware, true);
   assert.equal(migrated.displayMode, 'hide');
   assert.equal(migrated.autoHideOnFacebook, true);
   assert.deepEqual(migrated.blockedKeywords, ['crypto']);
@@ -99,6 +100,7 @@ test('fresh installs default to the main filter preset', () => {
   assert.equal(fresh.showVerdictBadge, false);
   assert.equal(fresh.autoHideOnFacebook, true);
   assert.equal(fresh.fastBlockRoPolitics, true);
+  assert.equal(fresh.autoHardware, true);
 });
 
 test('modelSupportsVision only enables image analysis for vision-capable models', () => {
