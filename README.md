@@ -21,7 +21,7 @@ Implicit (profilul principal) sunt active aceste teme:
   - **Test Live AI (Playground)** pentru testarea clasificării pe orice text.
 - **Analiză imagini (Vision)**: activă implicit — pentru modelele cu vedere (ex. `gemma3:4b`) se trimite prima imagine sau cadrul video (`poster`) al postării, redimensionat la 512px; se aplică doar dacă modelul suportă Vision (cu `qwen2.5:3b` se sare peste imagini). Host permission `*.fbcdn.net` este necesară pentru descărcarea imaginilor din service worker.
 - **Feed stabil, fără reordonare**: postările nu sunt niciodată mutate/reordonate; cele care trebuie scoase sunt doar ascunse pe loc (`display:none`), iar restul rămân în ordinea lor. Când Facebook re-randează/inserează din nou o postare, verdictul se aplică instant din cache (fără flash și fără un nou apel AI).
-- **Încărcare în loturi („load more before showing”)**: postările noi sunt acoperite cu un placeholder discret (fără etichete FBGB), analizate în loturi de până la 10 (inclusiv un ecran în avans față de viewport), iar cele aprobate sunt afișate împreună abia după ce lotul e analizat; cele respinse rămân ascunse. Plasa de siguranță afișează lotul după max. 15s chiar dacă modelul e lent.
+- **Încărcare în loturi („load more before showing”)**: postările noi sunt acoperite cu un placeholder discret (fără etichete FBGB; pulse doar pe opacity, ieftin pentru GPU), analizate în loturi de **4** (o singură undă paralelă, ~2–3s) plus prefetch ~1 ecran în avans față de viewport; cele aprobate sunt afișate împreună abia după ce lotul e analizat, cele respinse rămân ascunse. Plasa de siguranță afișează lotul după max. 15s chiar dacă modelul e lent.
 - **Fără etichete FBGB pe feed**: implicit nu se afișează nici „✓ FBGB · Curat”, nici „FBGB · analizează…”, nici bannerul — doar conținutul filtrat. (Se pot reactiva din Setări: „Indicator Analizează” / „Verdict badge”.)
 - **Filtrare continuă la scroll**: feed-ul Facebook se derulează într-un container intern, deci extensia ascultă scroll-ul în faza de captură (pe orice container) + are o plasă de siguranță periodică — postările care apar la scroll sunt analizate și filtrate la fel ca prima pagină.
 - **Ascundere automată pe Facebook (nativ)**: pentru fiecare postare filtrată, extensia apasă butonul nativ de ascundere al cardului (X-ul cu „Ascunde postarea de la …”) sau, dacă nu există, deschide meniul „···” și alege opțiunea nativă („Nu mă interesează” / „Ascunde postarea”). Dacă suprafața respectivă (ex. rezultatele căutării) nu oferă nicio opțiune de ascundere, postarea rămâne ascunsă local de extensie. Se poate opri din Setări.
@@ -45,7 +45,8 @@ Măsurat pe această configurație:
 - model încărcat 100% pe GPU (~3.5 GB VRAM cu context 4096 și 4 sloturi), RTX 3050 Ti rămâne liberă;
 - ~1.0s per postare serial (text + imagine, model cald); ~2.0–2.8s per postare când rulează 4 în paralel;
 - **throughput ~1.8 req/s la 4 paralel** vs ~1.0 req/s serial (12 cereri: 6.7s vs ~12s);
-- un lot de 3–4 postări se analizează și se afișează împreună în **~3–4s**; un lot de 10 în ~6s;
+- un lot de 3–4 postări se analizează și se afișează împreună în **~2–3s** (o undă paralelă);
+- postările din viewport rămân acoperite ~2–3s după ce Facebook le randează, cât se analizează lotul; restul timpului de încărcare este al Facebook-ului (TTFB ~4–4,5s, FCP ~4,5–5s măsurat identic cu extensia oprită);
 - la pornire, `scripts\ollama-warmup.ps1` preîncărcă modelul cu același `num_ctx=4096` ca extensia, ca prima postare să nu aștepte reload-ul modelului;
 - extensia trimite până la 4 cereri simultane către Ollama (queue-ul local).
 

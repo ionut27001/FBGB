@@ -97,9 +97,12 @@
 
   // "Load more before showing": analyze a batch of posts while they stay covered,
   // then reveal the whole approved batch at once (filtered ones stay hidden).
-  const MAX_NEW_PER_SCAN = 10;
+  // One batch == one parallel wave of the local Ollama queue (4 slots), so a
+  // covered batch is analyzed and revealed together in ~2-3s instead of waiting
+  // for several waves. The next batch is prefetched right after.
+  const MAX_NEW_PER_SCAN = 4;
   const BATCH_MAX_WAIT_MS = 15000;
-  const BATCH_MAX_WAIT_VISION_MS = 30000;
+  const BATCH_MAX_WAIT_VISION_MS = 15000;
   let activeBatch = null;
 
   let scanTimer = null;
@@ -1560,7 +1563,7 @@
     // reel/link caption) arrives. Give it a moment and re-extract so the AI never
     // judges an "empty" post as clean.
     if (!post.text || post.text.length < 12) {
-      await sleepMs(900);
+      await sleepMs(500);
       if (!el.isConnected) {
         inProgressElements.delete(el);
         return;
@@ -1752,7 +1755,7 @@
     // Prefetch a bit below the viewport too, so the next screen is already
     // analyzed and filtered by the time the user scrolls to it.
     const nearViewport = ordered.filter(
-      (item) => item.inViewport || item.rank < 100000 + vh + 1400
+      (item) => item.inViewport || item.rank < 100000 + vh + 1600
     );
     const batch = nearViewport.slice(0, MAX_NEW_PER_SCAN);
     for (const item of batch) {
