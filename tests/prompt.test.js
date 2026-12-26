@@ -287,16 +287,18 @@ test('CLASSIFICATION_SCHEMA and SETTINGS_PROFILES.calm_senior include all 8 cate
     ['scams_pseudoscience', 'clickbait_manipulation']
   );
 
-  // Defaults: only politics, negative sentiment and incitement are filtered.
+  // Defaults: politics, negative sentiment, incitement, AI, ads and scam/pharma
+  // content are filtered; generic recommendations and clickbait stay off.
   assert.equal(DEFAULT_SETTINGS.categories.hate, true);
   assert.equal(DEFAULT_SETTINGS.categories.negativity, true);
   assert.equal(DEFAULT_SETTINGS.categories.politics, true);
-  assert.equal(DEFAULT_SETTINGS.categories.ai_slop, false);
-  assert.equal(DEFAULT_SETTINGS.categories.sales, false);
+  assert.equal(DEFAULT_SETTINGS.categories.ai_slop, true);
+  assert.equal(DEFAULT_SETTINGS.categories.sales, true);
   assert.equal(DEFAULT_SETTINGS.categories.recommended, false);
-  assert.equal(DEFAULT_SETTINGS.categories.scams_pseudoscience, false);
+  assert.equal(DEFAULT_SETTINGS.categories.scams_pseudoscience, true);
   assert.equal(DEFAULT_SETTINGS.categories.clickbait_manipulation, false);
-  assert.equal(DEFAULT_SETTINGS.fastBlockSponsored, false);
+  assert.equal(DEFAULT_SETTINGS.fastBlockSponsored, true);
+  assert.equal(DEFAULT_SETTINGS.fastBlockLabeledAI, true);
   assert.equal(DEFAULT_SETTINGS.fastBlockRecommended, false);
   assert.equal(DEFAULT_SETTINGS.autoHideOnFacebook, true);
 

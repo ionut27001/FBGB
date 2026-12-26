@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { mergeSettings } from '../extension/shared/storage.js';
 import {
   DEFAULT_SETTINGS,
-  FILTER_ONLY_POLITICS_NEGATIVE,
+  FILTER_PRESET,
   SETTINGS_VERSION
 } from '../extension/shared/constants.js';
 
-test('mergeSettings migrates legacy installs to politics + negative + incitement only', () => {
+test('mergeSettings migrates legacy installs to the main filter preset', () => {
   const legacy = {
     allowPersonalSales: true,
     apiKey: 'sk-test',
@@ -44,9 +44,9 @@ test('mergeSettings migrates legacy installs to politics + negative + incitement
   const migrated = mergeSettings(legacy);
 
   assert.equal(migrated.settingsVersion, SETTINGS_VERSION);
-  assert.deepEqual(migrated.categories, FILTER_ONLY_POLITICS_NEGATIVE.categories);
-  assert.equal(migrated.fastBlockSponsored, false);
-  assert.equal(migrated.fastBlockLabeledAI, false);
+  assert.deepEqual(migrated.categories, FILTER_PRESET.categories);
+  assert.equal(migrated.fastBlockSponsored, true);
+  assert.equal(migrated.fastBlockLabeledAI, true);
   assert.equal(migrated.fastBlockRecommended, false);
   assert.equal(migrated.blockUnfollowedPosts, false);
   assert.equal(migrated.dedupePosts, false);
@@ -84,13 +84,14 @@ test('mergeSettings keeps explicit choices made after migration', () => {
   assert.equal(afterMigration.categories.sales, true);
   assert.equal(afterMigration.categories.clickbait_manipulation, true);
   assert.equal(afterMigration.categories.politics, true);
-  assert.equal(afterMigration.categories.ai_slop, false);
+  assert.equal(afterMigration.categories.ai_slop, true);
 });
 
-test('fresh installs default to only the three requested themes', () => {
+test('fresh installs default to the main filter preset', () => {
   const fresh = mergeSettings(undefined);
-  assert.deepEqual(fresh.categories, FILTER_ONLY_POLITICS_NEGATIVE.categories);
-  assert.equal(fresh.fastBlockSponsored, false);
+  assert.deepEqual(fresh.categories, FILTER_PRESET.categories);
+  assert.equal(fresh.fastBlockSponsored, true);
+  assert.equal(fresh.fastBlockLabeledAI, true);
   assert.equal(fresh.dedupePosts, false);
   assert.equal(fresh.blurWhileScanning, true);
   assert.equal(fresh.showScanningBadge, false);

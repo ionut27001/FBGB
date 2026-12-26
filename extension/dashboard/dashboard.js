@@ -754,9 +754,9 @@ dedupePostsToggle.addEventListener('change', () => {
 });
 
 applyPoliticsProfileBtn.addEventListener('click', async () => {
-  await savePartialSettings(SETTINGS_PROFILES.only_politics_negative);
+  await savePartialSettings(SETTINGS_PROFILES.politics_negative_ai_scam);
   hydrateSettingsForm();
-  showSaveToast('Profil „Doar Politică + Negativ + Instigare” aplicat!');
+  showSaveToast('Profil „Politică + Negativ + Instigare + Escrocherii/AI/Reclame” aplicat!');
 });
 
 applySeniorProfileBtn.addEventListener('click', async () => {

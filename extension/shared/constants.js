@@ -124,24 +124,25 @@ export const MODEL_PRESETS = [
   }
 ];
 
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
-// The only three themes the filter is allowed to remove:
-// politics, negative sentiment, and incitement/hate ("instigare").
-// Everything else (ads, AI slop, recommendations, dedupe, etc.) is kept.
-export const FILTER_ONLY_POLITICS_NEGATIVE = {
+// Default filter set for this install: politics, negative sentiment,
+// incitement/hate, AI-generated content, sales/ads (instant for "Sponsorizat")
+// and fake cures / pharma scams ("leacuri false", pseudo-știință).
+// Recommended widgets and generic clickbait stay OFF.
+export const FILTER_PRESET = {
   categories: {
     hate: true,
     negativity: true,
     politics: true,
-    ai_slop: false,
-    sales: false,
+    ai_slop: true,
+    sales: true,
     recommended: false,
-    scams_pseudoscience: false,
+    scams_pseudoscience: true,
     clickbait_manipulation: false
   },
-  fastBlockSponsored: false,
-  fastBlockLabeledAI: false,
+  fastBlockSponsored: true,
+  fastBlockLabeledAI: true,
   fastBlockRecommended: false,
   blockUnfollowedPosts: false,
   fastBlockRoPolitics: true,
@@ -149,8 +150,7 @@ export const FILTER_ONLY_POLITICS_NEGATIVE = {
   // Cover pending posts, analyze a batch, then reveal them already filtered.
   blurWhileScanning: true,
   visionEnabled: false,
-  // "doar să le filtreze ascunzând ce e de scos": filtered posts are hidden, not
-  // turned into banners, and nothing is reordered.
+  // Filtered posts are hidden, not turned into banners, and nothing is reordered.
   displayMode: 'hide',
   // No FBGB labels on the feed (neither "✓ Curat" nor "analizează...").
   showScanningBadge: false,
@@ -171,9 +171,9 @@ export const DEFAULT_SETTINGS = {
   blurWhileScanning: true,
   autoHideOnFacebook: true,
   showVerdictBadge: false,
-  fastBlockSponsored: false,
+  fastBlockSponsored: true,
   allowPersonalSales: true,
-  fastBlockLabeledAI: false,
+  fastBlockLabeledAI: true,
   fastBlockRecommended: false,
   blockUnfollowedPosts: false,
   fastBlockRoPolitics: true,
@@ -182,10 +182,10 @@ export const DEFAULT_SETTINGS = {
     hate: true,
     negativity: true,
     politics: true,
-    ai_slop: false,
-    sales: false,
+    ai_slop: true,
+    sales: true,
     recommended: false,
-    scams_pseudoscience: false,
+    scams_pseudoscience: true,
     clickbait_manipulation: false
   },
   blockedKeywords: [],
@@ -195,8 +195,8 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const SETTINGS_PROFILES = {
-  only_politics_negative: {
-    ...FILTER_ONLY_POLITICS_NEGATIVE,
+  politics_negative_ai_scam: {
+    ...FILTER_PRESET,
     displayMode: 'hide',
     threshold: 0.65
   },

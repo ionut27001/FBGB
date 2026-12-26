@@ -4,16 +4,15 @@ Extensie Manifest V3 care filtrează în timp real postările de pe Facebook fol
 
 ## Ce filtrează
 
-Implicit (profilul „Doar Politică + Negativ + Instigare”) sunt active **doar** aceste trei teme:
+Implicit (profilul principal) sunt active aceste teme:
 - **Politică & Propagandă** — propagandă politică, cult al personalității, politicieni și partide RO fără substanță/raționament real (păstrează analizele argumentate)
 - **Sentimente negative** — rage-bait, panică/clickbait senzaționalist (ex. „VINE URGIA!”), scandal, spam emoțional
 - **Instigare la ură** — rasism, xenofobie, hărțuire, insulte, incitare la violență
+- **Conținut generat cu AI** — texte tipic AI/ChatGPT, povești inventate emotive, imagini AI slop (plus eticheta nativă „Conținut AI” a Facebook, instant)
+- **Vânzări & Reclame** — postări sponsorizate (instant, fără AI), servicii comerciale / clinici, butoane CTA, linkuri afiliate
+- **Escrocherii & Leacuri false** — pharma fake news, „leacuri miraculoase”, suplimente dubioase, scheme financiare, pseudo-știință
 
-Restul categoriilor există în Setări, dar sunt **dezactivate implicit** (pot fi pornite manual):
-- **Conținut generat cu AI** — texte tipic AI/ChatGPT, povești inventate emotive, imagini AI slop
-- **Vânzări & Reclame** — postări sponsorizate, servicii comerciale / clinici, butoane CTA, linkuri afiliate
-- **Pagini & Grupuri recomandate** — widget-uri „Sugestii de grupuri”, „Pagini recomandate”, postări neurmărite
-- **Escrocherii & Leacuri false** / **Clickbait & Manipulare emoțională**
+Rămân **dezactivate implicit** (pot fi pornite din Setări): **Pagini & Grupuri recomandate** și **Clickbait & Manipulare emoțională**.
 
 ## Funcționalități
 - **Popup rapid** cu switch ON/OFF, toggles pe fiecare categorie, selector mod afișare (`Banner` / `Ascunde` / `Blur`), status live Ollama și contoare.

@@ -1,7 +1,7 @@
 import {
   CATEGORY_IDS,
   DEFAULT_SETTINGS,
-  FILTER_ONLY_POLITICS_NEGATIVE,
+  FILTER_PRESET,
   LIMITS,
   SETTINGS_VERSION,
   STORAGE_KEYS
@@ -48,22 +48,22 @@ export function mergeSettings(raw) {
   // extension to remove ONLY politics / negative sentiment / incitement posts.
   // Keeps their provider, model, API key, threshold, display mode and custom rules.
   if (Number(src.settingsVersion || 0) < SETTINGS_VERSION) {
-    merged.categories = { ...FILTER_ONLY_POLITICS_NEGATIVE.categories };
-    merged.fastBlockSponsored = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockSponsored;
-    merged.fastBlockLabeledAI = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockLabeledAI;
-    merged.fastBlockRecommended = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockRecommended;
-    merged.blockUnfollowedPosts = FILTER_ONLY_POLITICS_NEGATIVE.blockUnfollowedPosts;
-    merged.fastBlockRoPolitics = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockRoPolitics;
-    merged.dedupePosts = FILTER_ONLY_POLITICS_NEGATIVE.dedupePosts;
+    merged.categories = { ...FILTER_PRESET.categories };
+    merged.fastBlockSponsored = FILTER_PRESET.fastBlockSponsored;
+    merged.fastBlockLabeledAI = FILTER_PRESET.fastBlockLabeledAI;
+    merged.fastBlockRecommended = FILTER_PRESET.fastBlockRecommended;
+    merged.blockUnfollowedPosts = FILTER_PRESET.blockUnfollowedPosts;
+    merged.fastBlockRoPolitics = FILTER_PRESET.fastBlockRoPolitics;
+    merged.dedupePosts = FILTER_PRESET.dedupePosts;
     // Cover pending posts and reveal them as an analyzed batch (no FBGB labels).
-    merged.blurWhileScanning = FILTER_ONLY_POLITICS_NEGATIVE.blurWhileScanning;
-    merged.showScanningBadge = FILTER_ONLY_POLITICS_NEGATIVE.showScanningBadge;
-    merged.showVerdictBadge = FILTER_ONLY_POLITICS_NEGATIVE.showVerdictBadge;
+    merged.blurWhileScanning = FILTER_PRESET.blurWhileScanning;
+    merged.showScanningBadge = FILTER_PRESET.showScanningBadge;
+    merged.showVerdictBadge = FILTER_PRESET.showVerdictBadge;
     // Text-only themes (politics / negativity / incitement): sending images to a
     // 4 GB local model makes each verdict take ~1 minute instead of ~10 seconds.
-    merged.visionEnabled = FILTER_ONLY_POLITICS_NEGATIVE.visionEnabled;
+    merged.visionEnabled = FILTER_PRESET.visionEnabled;
     // Hide filtered posts in place instead of showing a banner (no reordering).
-    merged.displayMode = FILTER_ONLY_POLITICS_NEGATIVE.displayMode;
+    merged.displayMode = FILTER_PRESET.displayMode;
   }
 
   return merged;
