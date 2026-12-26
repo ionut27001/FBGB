@@ -55,8 +55,10 @@ export function mergeSettings(raw) {
     merged.blockUnfollowedPosts = FILTER_ONLY_POLITICS_NEGATIVE.blockUnfollowedPosts;
     merged.fastBlockRoPolitics = FILTER_ONLY_POLITICS_NEGATIVE.fastBlockRoPolitics;
     merged.dedupePosts = FILTER_ONLY_POLITICS_NEGATIVE.dedupePosts;
-    // The shield made the whole feed blank while the slow local model was queued.
+    // Cover pending posts and reveal them as an analyzed batch (no FBGB labels).
     merged.blurWhileScanning = FILTER_ONLY_POLITICS_NEGATIVE.blurWhileScanning;
+    merged.showScanningBadge = FILTER_ONLY_POLITICS_NEGATIVE.showScanningBadge;
+    merged.showVerdictBadge = FILTER_ONLY_POLITICS_NEGATIVE.showVerdictBadge;
     // Text-only themes (politics / negativity / incitement): sending images to a
     // 4 GB local model makes each verdict take ~1 minute instead of ~10 seconds.
     merged.visionEnabled = FILTER_ONLY_POLITICS_NEGATIVE.visionEnabled;

@@ -50,7 +50,9 @@ test('mergeSettings migrates legacy installs to politics + negative + incitement
   assert.equal(migrated.fastBlockRecommended, false);
   assert.equal(migrated.blockUnfollowedPosts, false);
   assert.equal(migrated.dedupePosts, false);
-  assert.equal(migrated.blurWhileScanning, false);
+  assert.equal(migrated.blurWhileScanning, true);
+  assert.equal(migrated.showScanningBadge, false);
+  assert.equal(migrated.showVerdictBadge, false);
   assert.equal(migrated.fastBlockRoPolitics, true);
 
   // user data / model configuration must survive the migration
@@ -90,7 +92,9 @@ test('fresh installs default to only the three requested themes', () => {
   assert.deepEqual(fresh.categories, FILTER_ONLY_POLITICS_NEGATIVE.categories);
   assert.equal(fresh.fastBlockSponsored, false);
   assert.equal(fresh.dedupePosts, false);
-  assert.equal(fresh.blurWhileScanning, false);
+  assert.equal(fresh.blurWhileScanning, true);
+  assert.equal(fresh.showScanningBadge, false);
+  assert.equal(fresh.showVerdictBadge, false);
   assert.equal(fresh.autoHideOnFacebook, true);
   assert.equal(fresh.fastBlockRoPolitics, true);
 });

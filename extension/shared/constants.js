@@ -146,11 +146,15 @@ export const FILTER_ONLY_POLITICS_NEGATIVE = {
   blockUnfollowedPosts: false,
   fastBlockRoPolitics: true,
   dedupePosts: false,
-  blurWhileScanning: false,
+  // Cover pending posts, analyze a batch, then reveal them already filtered.
+  blurWhileScanning: true,
   visionEnabled: false,
   // "doar să le filtreze ascunzând ce e de scos": filtered posts are hidden, not
   // turned into banners, and nothing is reordered.
-  displayMode: 'hide'
+  displayMode: 'hide',
+  // No FBGB labels on the feed (neither "✓ Curat" nor "analizează...").
+  showScanningBadge: false,
+  showVerdictBadge: false
 };
 
 export const DEFAULT_SETTINGS = {
@@ -163,10 +167,10 @@ export const DEFAULT_SETTINGS = {
   visionEnabled: false,
   threshold: 0.65,
   displayMode: 'hide', // 'collapse' | 'hide' | 'blur'
-  showScanningBadge: true,
-  blurWhileScanning: false,
+  showScanningBadge: false,
+  blurWhileScanning: true,
   autoHideOnFacebook: true,
-  showVerdictBadge: true,
+  showVerdictBadge: false,
   fastBlockSponsored: false,
   allowPersonalSales: true,
   fastBlockLabeledAI: false,
@@ -194,8 +198,6 @@ export const SETTINGS_PROFILES = {
   only_politics_negative: {
     ...FILTER_ONLY_POLITICS_NEGATIVE,
     displayMode: 'hide',
-    showScanningBadge: true,
-    showVerdictBadge: false,
     threshold: 0.65
   },
   calm_senior: {

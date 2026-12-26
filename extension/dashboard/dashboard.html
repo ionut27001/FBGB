@@ -255,8 +255,8 @@
 
             <div class="toggle-row">
               <div>
-                <strong>Acoperă postările până la verdict (fără reordonare)</strong>
-                <p class="help-text">Cât timp o postare este în analiză, conținutul ei este acoperit, dar spațiul rămâne rezervat. ATENȚIE: cu un model local lent (ex. gemma3:4b) feed-ul poate părea gol minute întregi până sosesc verdictele — lasă dezactivat dacă folosești Ollama local. Dezactivat = postările rămân vizibile până la verdict, iar cele respinse se pliază/ascund imediat după.</p>
+                <strong>Încarcă în loturi: acoperă postările până la verdict, apoi afișează lotul filtrat</strong>
+                <p class="help-text">Postările noi sunt acoperite (fără etichete FBGB, doar un placeholder discret), analizate în loturi de până la 10 și afișate împreună abia după verdict — cele respinse rămân ascunse. Nu se reordonează nimic. Dezactivat = postările apar imediat, iar cele respinse se ascund abia după verdict.</p>
               </div>
               <label class="switch">
                 <input type="checkbox" id="blurWhileScanningToggle" />

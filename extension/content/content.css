@@ -437,6 +437,28 @@
   position: relative !important;
 }
 
+/* Covered content looks like a neutral loading placeholder (no FBGB label). */
+.fbgb-shield::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0.03) 20%,
+      rgba(255, 255, 255, 0.10) 40%,
+      rgba(255, 255, 255, 0.03) 60%);
+  background-size: 300% 100%;
+  animation: fbgbShimmer 1.6s linear infinite;
+}
+
+@keyframes fbgbShimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -150% 0; }
+}
+
 .fbgb-shield > :not(.fbgb-ui) {
   visibility: hidden !important;
 }

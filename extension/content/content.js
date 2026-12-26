@@ -48,10 +48,10 @@
     enabled: true,
     threshold: 0.65,
     displayMode: 'collapse',
-    showScanningBadge: true,
-    blurWhileScanning: false,
+    showScanningBadge: false,
+    blurWhileScanning: true,
     autoHideOnFacebook: true,
-    showVerdictBadge: true,
+    showVerdictBadge: false,
     fastBlockSponsored: false,
     fastBlockLabeledAI: false,
     fastBlockRecommended: false,
@@ -80,6 +80,9 @@
   // Feed units that turned out to hold no postable content yet. Retried later,
   // because Facebook can hydrate/expand a feed unit after it was first inserted.
   const skippedUntil = new WeakMap();
+  // Elements currently between "extracted" and "state stored" (async hydration wait);
+  // prevents duplicate analyses when several scans/observers fire at once.
+  const inProgressElements = new WeakSet();
   // hash -> analysis result, so posts Facebook re-renders/re-inserts are shown
   // or hidden instantly from memory instead of flashing back and re-running the AI.
   const verdictCache = new Map();
@@ -92,7 +95,11 @@
     lastError: ''
   };
 
-  const MAX_NEW_PER_SCAN = 8;
+  // "Load more before showing": analyze a batch of posts while they stay covered,
+  // then reveal the whole approved batch at once (filtered ones stay hidden).
+  const MAX_NEW_PER_SCAN = 10;
+  const BATCH_MAX_WAIT_MS = 15000;
+  let activeBatch = null;
 
   let scanTimer = null;
   let scrollTimer = null;
@@ -161,7 +168,8 @@
   function shieldElement(el) {
     if (!el || !el.isConnected || !isScanShieldActive()) return;
     el.classList.add('fbgb-post-host', SHIELD_CLASS);
-    if (!el.querySelector(':scope > .fbgb-scan-badge')) {
+    // The "analizează…" badge is optional; by default the feed shows no FBGB label.
+    if (currentSettings.showScanningBadge && !el.querySelector(':scope > .fbgb-scan-badge')) {
       const badge = document.createElement('div');
       badge.className = 'fbgb-ui fbgb-scan-badge';
       badge.textContent = 'FBGB · analizează…';
@@ -1095,6 +1103,14 @@
       return;
     }
 
+    // Approved but still waiting for the rest of its batch: keep it covered.
+    if (state.awaitingReveal && !state.batchReleased) {
+      if (isScanShieldActive()) {
+        shieldElement(el);
+      }
+      return;
+    }
+
     if (state.isDuplicate) {
       if (currentSettings.dedupePosts !== false) {
         el.classList.add('fbgb-mode-hide');
@@ -1433,6 +1449,8 @@
       analyzing: false,
       isDuplicate: false,
       shielded: false,
+      awaitingReveal: false,
+      batchReleased: false,
       nativeHideAttempted: Boolean(keep && keep.nativeHideAttempted)
     };
   }
@@ -1447,19 +1465,103 @@
     state.analyzing = false;
   }
 
+  // ---- Batch reveal ("load more before showing") -----------------------------
+  function diag(event, data = {}) {
+    try {
+      sendMessage({
+        type: MSG.REPORT_ERROR,
+        entry: { level: 'info', source: 'content-diag', event, ...data }
+      });
+    } catch {
+      // diagnostics are best-effort
+    }
+  }
+
+  function ensureBatchElement(el) {
+    if (!activeBatch) {
+      activeBatch = { elements: new Set(), timer: null };
+      activeBatch.timer = setTimeout(() => flushBatch('timeout'), BATCH_MAX_WAIT_MS);
+      diag('batch_start', { maxWaitMs: BATCH_MAX_WAIT_MS });
+    }
+    activeBatch.elements.add(el);
+  }
+
+  function maybeFlushBatch() {
+    if (!activeBatch) return;
+    for (const el of activeBatch.elements) {
+      const st = elementState.get(el);
+      if (st && st.analyzing) return;
+    }
+    flushBatch('ready');
+  }
+
+  function flushBatch(reason = 'ready') {
+    if (!activeBatch) return;
+    const batch = activeBatch;
+    activeBatch = null;
+    clearTimeout(batch.timer);
+    let revealed = 0;
+    let awaiting = 0;
+    let analyzing = 0;
+    for (const el of batch.elements) {
+      const st = elementState.get(el);
+      if (!st) continue;
+      if (st.analyzing) analyzing += 1;
+      st.batchReleased = true;
+      if (st.awaitingReveal) {
+        awaiting += 1;
+        st.awaitingReveal = false;
+        if (el.isConnected) {
+          renderElement(el);
+          revealed += 1;
+        }
+      }
+    }
+    diag('batch_flush', {
+      reason,
+      size: batch.elements.size,
+      awaiting,
+      revealed,
+      stillAnalyzing: analyzing,
+      connected: Array.from(batch.elements).filter((el) => el.isConnected).length
+    });
+    recomputeTabFilteredCount();
+    updateFloatingStatus();
+    // Prefetch the next batch ahead of the viewport.
+    scheduleScan();
+  }
+
   async function processPostElement(el, options = {}) {
     if (!currentSettings.enabled || !syncRouteState()) return;
     if (!(el instanceof HTMLElement) || !el.isConnected) return;
+    // While a batch is being analyzed, hold off starting the next one.
+    if (activeBatch && !options.bypassCache && !options.inBatch) return;
     const existing = elementState.get(el);
     if (!options.bypassCache && existing) return;
+    if (inProgressElements.has(el)) return;
+    inProgressElements.add(el);
 
-    const post = adapter.extractPost(el);
+    let post = adapter.extractPost(el);
     if (!post) {
       // Facebook sometimes inserts an empty/collapsing feed unit first and hydrates
       // it a moment later; retry instead of writing the element off forever.
-      skippedUntil.set(el, Date.now() + 2500);
+      skippedUntil.set(el, Date.now() + 8000);
+      inProgressElements.delete(el);
       unshieldElement(el);
       return;
+    }
+
+    // Facebook can render the card shell before its text (and sometimes before a
+    // reel/link caption) arrives. Give it a moment and re-extract so the AI never
+    // judges an "empty" post as clean.
+    if (!post.text || post.text.length < 12) {
+      await sleepMs(900);
+      if (!el.isConnected) {
+        inProgressElements.delete(el);
+        return;
+      }
+      const refreshed = adapter.extractPost(el);
+      if (refreshed) post = refreshed;
     }
 
     if (!options.bypassCache && currentSettings.dedupePosts !== false) {
@@ -1474,6 +1576,7 @@
         elementState.set(el, dupState);
         trackedElements.add(el);
         tabStats.foundPosts = trackedElements.size;
+        inProgressElements.delete(el);
         renderElement(el);
         recomputeTabFilteredCount();
         updateFloatingStatus();
@@ -1490,6 +1593,7 @@
       elementState.set(el, cachedState);
       trackedElements.add(el);
       tabStats.foundPosts = trackedElements.size;
+      inProgressElements.delete(el);
       intersectionObserver.observe(el);
       renderElement(el);
       recomputeTabFilteredCount();
@@ -1500,17 +1604,18 @@
     const state = makePostState(post, existing);
     state.analyzing = true;
     elementState.set(el, state);
+    inProgressElements.delete(el);
     trackedElements.add(el);
     tabStats.foundPosts = trackedElements.size;
     intersectionObserver.observe(el);
     setScanningState(el, state, true);
+    if (!options.bypassCache && options.inBatch) ensureBatchElement(el);
 
-    // Never leave a post covered for long while a slow local model is queued:
-    // after 20s the content is revealed again, and the verdict is still applied
-    // whenever it arrives.
+    // Safety net: if a single request is unusually slow, reveal it rather than
+    // leaving the card covered forever (the batch timer still flushes the rest).
     const shieldGuard = setTimeout(() => {
       if (elementState.get(el) === state && state.analyzing) unshieldElement(el);
-    }, 20000);
+    }, 30000);
 
     const priority = options.priority || (options.bypassCache ? 'high' : (visibleElements.has(el) ? 'high' : 'normal'));
     const res = await sendMessage({
@@ -1522,13 +1627,17 @@
     clearTimeout(shieldGuard);
 
     // A newer state may have replaced ours while we were waiting (re-render / settings).
-    if (elementState.get(el) !== state) return;
+    if (elementState.get(el) !== state) {
+      maybeFlushBatch();
+      return;
+    }
 
     state.analyzing = false;
 
     if (res?.skipped) {
       elementState.delete(el);
       unshieldElement(el);
+      maybeFlushBatch();
       setTimeout(scheduleScan, 1200);
       updateFloatingStatus();
       return;
@@ -1542,8 +1651,6 @@
       state.error = res?.error || 'Eroare la comunicarea cu AI-ul local.';
       tabStats.lastError = state.error;
     }
-
-    if (!el.isConnected) return;
 
     try {
       const verdict = res?.ok ? evaluateClientVerdict(state) : null;
@@ -1566,8 +1673,30 @@
       // diagnostics are best-effort
     }
 
+    if (!el.isConnected) {
+      maybeFlushBatch();
+      return;
+    }
+
+    const shouldFilter = Boolean(res?.ok && evaluateClientVerdict(state).shouldFilter);
+    const inBatch = Boolean(options.inBatch && activeBatch && activeBatch.elements.has(el));
+
+    if (inBatch && !shouldFilter) {
+      // Approved (or errored): keep covered until the whole batch is analyzed,
+      // so posts appear together, already filtered.
+      state.awaitingReveal = true;
+      updateFloatingStatus();
+      maybeFlushBatch();
+      return;
+    }
+
     setScanningState(el, state, false);
     renderElement(el);
+    if (inBatch) {
+      // Filtered posts are hidden right away; the rest of the batch reveals together.
+      state.batchReleased = true;
+      maybeFlushBatch();
+    }
     recomputeTabFilteredCount();
     updateFloatingStatus();
   }
@@ -1575,10 +1704,15 @@
   function scanFeed() {
     lastScanAt = Date.now();
     if (!currentSettings.enabled || !syncRouteState()) return;
+    // One batch at a time: the next scan starts after the current batch is revealed.
+    if (activeBatch) return;
     const elements = adapter.findPostElements(document);
     const retryNow = Date.now();
     const unprocessed = elements.filter(
-      (el) => el.isConnected && !elementState.has(el) && !((skippedUntil.get(el) || 0) > retryNow)
+      (el) => el.isConnected
+        && !elementState.has(el)
+        && !inProgressElements.has(el)
+        && !((skippedUntil.get(el) || 0) > retryNow)
     );
     const vh = window.innerHeight || 900;
 
@@ -1608,13 +1742,24 @@
       }
     }
 
+    // Prefetch a bit below the viewport too, so the next screen is already
+    // analyzed and filtered by the time the user scrolls to it.
     const nearViewport = ordered.filter(
-      (item) => item.inViewport || item.rank < 100000 + vh + 500
+      (item) => item.inViewport || item.rank < 100000 + vh + 1400
     );
     const batch = nearViewport.slice(0, MAX_NEW_PER_SCAN);
     for (const item of batch) {
       processPostElement(item.el, {
-        priority: item.inViewport ? 'high' : 'normal'
+        priority: item.inViewport ? 'high' : 'normal',
+        inBatch: true
+      });
+    }
+    if (batch.length > 0) {
+      diag('batch_enqueue', {
+        count: batch.length,
+        near: nearViewport.length,
+        unprocessed: unprocessed.length,
+        active: Boolean(activeBatch)
       });
     }
 
