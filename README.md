@@ -23,7 +23,7 @@ Restul categoriilor există în Setări, dar sunt **dezactivate implicit** (pot 
   - **Test Live AI (Playground)** pentru testarea clasificării pe orice text.
 - **Feed stabil, fără reordonare**: postările nu sunt niciodată mutate/reordonate; cele care trebuie scoase sunt doar ascunse pe loc (`display:none`). Când Facebook re-randează/inserează din nou o postare, verdictul se aplică instant din cache (fără flash și fără un nou apel AI).
 - **Filtrare continuă la scroll**: feed-ul Facebook se derulează într-un container intern, deci extensia ascultă scroll-ul în faza de captură (pe orice container) + are o plasă de siguranță periodică — postările care apar la scroll sunt analizate și filtrate la fel ca prima pagină.
-- **Ascundere automată pe Facebook (nativ)**: pentru fiecare postare filtrată, extensia deschide meniul „···” al postării și apasă opțiunea nativă de ascundere („Nu mă interesează” / „Ascunde postarea”, după cum o oferă Facebook pe suprafața respectivă). Dacă meniul nu oferă nicio opțiune de ascundere, postarea rămâne ascunsă local de extensie. Se poate opri din Setări.
+- **Ascundere automată pe Facebook (nativ)**: pentru fiecare postare filtrată, extensia apasă butonul nativ de ascundere al cardului (X-ul cu „Ascunde postarea de la …”) sau, dacă nu există, deschide meniul „···” și alege opțiunea nativă („Nu mă interesează” / „Ascunde postarea”). Dacă suprafața respectivă (ex. rezultatele căutării) nu oferă nicio opțiune de ascundere, postarea rămâne ascunsă local de extensie. Se poate opri din Setări.
 - **CORS automat**: regula statică `declarativeNetRequest` elimină header-ul `Origin` pe cererile locale către `localhost` / `127.0.0.1`, evitând eroarea `403 Forbidden` din Ollama.
 
 ---

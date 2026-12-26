@@ -777,11 +777,15 @@
     // Dismiss any menu left over from a previous attempt so clicks hit the right one.
     await closeOpenFbMenu(null);
 
-    // 1) Some layouts render a visible native hide control directly in the card.
+    // 1) The post card's own "X" button is labelled "Ascunde postarea de la <autor>"
+    // (or "Hide post from ..."). It works even while we keep the card hidden, so
+    // prefer it — no menu navigation needed and it never hides the whole author.
     const direct = adapter.findNativeHideButton?.(el);
-    if (direct && isElementReallyVisible(direct) && !direct.closest('.fbgb-ui')) {
-      direct.click();
-      await sleepMs(160);
+    if (direct && !direct.closest('.fbgb-ui')) {
+      try {
+        direct.click();
+      } catch { /* fall through to the menu path */ }
+      await sleepMs(220);
       const confirm = findConfirmHideButton();
       if (confirm) confirm.click();
       return true;
